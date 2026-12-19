@@ -1,0 +1,133 @@
+{
+  "audit_date": "2026-12-19",
+  "project": "tw-gravity-momentum v0.1.0",
+  "pytest_summary": {
+    "passed": 3,
+    "errors": 6,
+    "root_cause": "yaml.scanner.ScannerError in config/default_config.yaml line 23 (missing space after colon on finmind_token + plaintext JWT secret)"
+  },
+  "database_audit": {
+    "path": "data/tw_gm.sqlite",
+    "table_counts": {
+      "universe_stocks": 300,
+      "daily_prices": 236692,
+      "daily_chips": 84253,
+      "monthly_revenues": 4377,
+      "quarterly_financials": 1407,
+      "macro_series": 12053,
+      "prediction_ledger": 120,
+      "prediction_outcomes": 81
+    },
+    "universe_issues": {
+      "configured_max_core_pool": 250,
+      "actual_core_pool_rows": 300,
+      "other_sector_rows": 210,
+      "other_sector_with_financials": 0,
+      "contaminated_etfs": ["0050", "0052", "0053", "0055", "0056"],
+      "tpex_chip_coverage": "7 / 79 (8.9%)",
+      "twse_chip_coverage": "221 / 221 (100%)"
+    },
+    "daily_prices_issues": {
+      "date_range": ["2022-12-15", "2026-12-18"],
+      "pe_ratio_non_null": 773,
+      "pb_ratio_non_null": 809,
+      "dividend_yield_non_null": 771,
+      "abs_1d_return_gt_15pct_events": 47,
+      "notable_unadjusted_events": [
+        {"ticker": "0052", "date": "2025-11-17", "ret": -0.856855, "note": "ETF split unadjusted"},
+        {"ticker": "2603", "date": "2023-06-30", "ret": -0.396774, "note": "Cash dividend ex-date unadjusted"},
+        {"ticker": "2609", "date": "2023-07-04", "ret": -0.217893, "note": "Cash dividend ex-date unadjusted"},
+        {"ticker": "6919", "date": "2024-03-29", "ret": -0.467492, "note": "Emerging board pre-IPO swing"}
+      ]
+    },
+    "daily_chips_issues": {
+      "day_trade_ratio_non_null": 0,
+      "gov_bank_est_net_non_zero": 0,
+      "margin_unit_mismatch": "margin_change is in lots (1000 shares) divided by volume in shares (1000x error)",
+      "recent_daily_row_counts": {
+        "2026-12-18": 227,
+        "2026-12-17": 52,
+        "2026-12-16": 52,
+        "2026-12-15": 52,
+        "2026-12-14": 197,
+        "2026-12-11": 197,
+        "2026-12-10": 86
+      }
+    },
+    "monthly_revenues_issues": {
+      "yoy_null_count": 1053,
+      "mom_null_count": 97,
+      "unit_mismatch_2026_10_median": 12615230000.0,
+      "unit_mismatch_2026_11_median": 2515571.0,
+      "tsmc_2330_2026_10": 586890300000.0,
+      "tsmc_2330_2026_11": 561906500.0,
+      "negative_revenue_examples": [
+        {"ticker": "2883", "rev_month": "2025-05", "revenue": -15937730000.0, "yoy_pct": -10022.2},
+        {"ticker": "2881", "rev_month": "2025-05", "revenue": -15180710000.0, "yoy_pct": -160.6},
+        {"ticker": "2881", "rev_month": "2025-04", "revenue": -12096200000.0, "yoy_pct": -144.8}
+      ]
+    },
+    "quarterly_financials_issues": {
+      "tickers_covered": 88,
+      "mapped_tickers_missing": ["9910", "9958"],
+      "ytd_cumulative_fcf_proof_2330": {
+        "2025Q1": 11.3658,
+        "2025Q2": 19.0719,
+        "2025Q3": 24.4466,
+        "2025Q4": 38.6605,
+        "2026Q1": 13.4277,
+        "2026Q2": 24.5090,
+        "2026Q3": 42.8864
+      },
+      "flexible_par_value_bvps_errors": [
+        {"ticker": "2327", "name": "國巨*", "model_bvps": 368.34, "actual_bvps_from_pb": 92.15, "ratio": 4.00},
+        {"ticker": "6415", "name": "矽力*-KY", "model_bvps": 427.92, "actual_bvps_from_pb": 107.31, "ratio": 3.99},
+        {"ticker": "5904", "name": "寶雅*", "model_bvps": 77.67, "actual_bvps_from_pb": 7.77, "ratio": 10.00}
+      ]
+    },
+    "macro_static_fallback": {
+      "TW_NDC_SCORE": {"rows": 3, "min_d": "2026-12-14", "max_d": "2026-12-19", "value": 30.0},
+      "TW_M1B_YOY": {"rows": 3, "min_d": "2026-12-14", "max_d": "2026-12-19", "value": 4.8},
+      "TW_M2_YOY": {"rows": 3, "min_d": "2026-12-14", "max_d": "2026-12-19", "value": 5.4},
+      "TW_POLICY_RATE": {"rows": 3, "min_d": "2026-12-14", "max_d": "2026-12-19", "value": 2.0}
+    }
+  },
+  "live_snapshot_2026_12_18": {
+    "dominant_regime": "hot_money",
+    "recommended_cash_pct": 0.2255,
+    "actual_invested_weight_sum": 0.6832,
+    "actual_implied_cash_pct": 0.3168,
+    "valuation_method_counts": {"MarketMultipleFallback": 174, "RIM+DuPont": 87},
+    "retail_overheat_raw_max": 0.004859,
+    "retail_penalty_range": [-1.2, 0.15],
+    "waterfall_mismatch_2330": {"composite_score": 0.5268, "waterfall_sum": 0.5448, "diff": -0.0179}
+  },
+  "walk_forward_backtest_2024_01_01_rebal_10": {
+    "periods": 71,
+    "total_return_pct": 45.144,
+    "benchmark_return_pct": 118.311,
+    "excess_return_pct": -73.168,
+    "annualized_return_pct": 14.137,
+    "sharpe_ratio": 1.176,
+    "max_drawdown_pct": -11.307,
+    "mean_rank_ic": 0.033,
+    "icir": 0.232,
+    "excess_win_rate_pct": 39.437,
+    "avg_turnover_pct": 35.038,
+    "regime_breakdown": [
+      {"regime_label": "熱錢外溢多頭", "periods": 27, "avg_excess_pct": -1.484, "mean_rank_ic": 0.010, "win_rate_pct": 25.926},
+      {"regime_label": "高檔震盪挪移", "periods": 34, "avg_excess_pct": -0.192, "mean_rank_ic": 0.043, "win_rate_pct": 44.118},
+      {"regime_label": "恐慌殺盤護盤", "periods": 8, "avg_excess_pct": -1.584, "mean_rank_ic": -0.012, "win_rate_pct": 50.0},
+      {"regime_label": "景氣下行緊縮", "periods": 2, "avg_excess_pct": 4.699, "mean_rank_ic": 0.355, "win_rate_pct": 100.0}
+    ]
+  },
+  "live_ledger_issues": {
+    "duplicate_date_runs": [
+      {"run_id": "2026-12-11_2d7e84c3", "regime": "恐慌殺盤護盤", "n": 39, "hit_rate_5d_pct": 38.46, "avg_excess_5d_pct": -1.205},
+      {"run_id": "2026-12-11_ba861621", "regime": "高檔震盪挪移", "n": 42, "hit_rate_5d_pct": 52.38, "avg_excess_5d_pct": 1.038}
+    ],
+    "attribution_pooled_ic_samples": 81,
+    "note": "Pooled Spearman IC mixes two runs on the same day and extreme tails only (top 30 + watchlist + bottom 5)"
+  },
+  "overall_health_score": 4.0
+}

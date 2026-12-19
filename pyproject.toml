@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tw-gravity-momentum"
+version = "0.1.0"
+description = "Taiwan Stock Gravity & Shallow-Dish Momentum-Transfer Prediction System"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "pandas>=2.2.0",
+    "numpy>=1.26.0",
+    "scipy>=1.13.0",
+    "statsmodels>=0.14.2",
+    "pydantic>=2.7.0",
+    "pyyaml>=6.0.1",
+    "requests>=2.32.0",
+    "httpx>=0.27.0",
+    "yfinance>=0.2.40",
+    "streamlit>=1.36.0",
+    "plotly>=5.22.0",
+    "urllib3>=2.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0",
+]
+finmind = [
+    "FinMind>=1.6.0",
+]
+
+[project.scripts]
+twgm-sync = "tw_gm.cli:cmd_sync"
+twgm-run = "tw_gm.cli:cmd_run"
+twgm-backtest = "tw_gm.cli:cmd_backtest"
+twgm-ui = "tw_gm.cli:cmd_ui"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tw_gm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

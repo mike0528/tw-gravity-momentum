@@ -1,0 +1,139 @@
+# Taiwan Sector Mapping & External US/Macro Linkages
+sectors:
+  semiconductor:
+    label: "半導體製造與IC設計"
+    us_anchors: ["^SOX", "TSM", "NVDA"]
+    fx_sensitivity: 0.35             # Positive: TWD appreciation signals foreign inflow
+    policy_sensitivity: 0.40         # Geopolitical / tariff / export control exposure
+    state_guard_affinity: 0.90       # Heavy weight in TAIEX -> primary guard target
+    tickers:
+      - "2330"  # 台積電
+      - "2454"  # 聯發科
+      - "2303"  # 聯電
+      - "3711"  # 日月光投控
+      - "3034"  # 聯詠
+      - "2379"  # 瑞昱
+      - "3661"  # 世芯-KY
+      - "3443"  # 創意
+      - "6415"  # 矽力*-KY
+      - "5347"  # 世界
+      - "3529"  # 力旺
+      - "3008"  # 大立光
+      - "2408"  # 南亞科
+      - "2344"  # 華邦電
+      - "2449"  # 京元電子
+      - "6770"  # 力積電
+      - "3105"  # 穩懋
+      - "5274"  # 信驊
+      - "6488"  # 環球晶
+      - "3037"  # 欣興
+
+  ai_server_hardware:
+    label: "AI伺服器、散熱與電子零組件"
+    us_anchors: ["NVDA", "^IXIC", "^SOX"]
+    fx_sensitivity: 0.25
+    policy_sensitivity: 0.35
+    state_guard_affinity: 0.65
+    tickers:
+      - "2317"  # 鴻海
+      - "2382"  # 廣達
+      - "3231"  # 緯創
+      - "6669"  # 緯穎
+      - "2357"  # 華碩
+      - "2308"  # 台達電
+      - "3017"  # 奇鋐
+      - "3324"  # 雙鴻
+      - "2368"  # 金像電
+      - "2345"  # 智邦
+      - "2327"  # 國巨
+      - "2395"  # 研華
+      - "2356"  # 英業達
+      - "4938"  # 和碩
+      - "2301"  # 光寶科
+      - "2376"  # 技嘉
+      - "2377"  # 微星
+      - "2383"  # 台光電
+      - "3653"  # 健策
+      - "6239"  # 力成
+
+  financials:
+    label: "金融保險與官股金控"
+    us_anchors: ["^TNX", "XLF", "^GSPC"]
+    fx_sensitivity: 0.10
+    policy_sensitivity: 0.20
+    state_guard_affinity: 1.00       # Direct vehicle for 8 government banks & National Fund
+    tickers:
+      - "2881"  # 富邦金
+      - "2882"  # 國泰金
+      - "2891"  # 中信金
+      - "2886"  # 兆豐金
+      - "2884"  # 玉山金
+      - "2885"  # 元大金
+      - "2892"  # 第一金
+      - "2880"  # 華南金
+      - "2883"  # 凱基金
+      - "2890"  # 永豐金
+      - "5880"  # 合庫金
+      - "5876"  # 上海商銀
+      - "2801"  # 彰銀
+      - "2887"  # 台新金
+
+  shipping_cyclical:
+    label: "航運、鋼鐵與塑化原物料"
+    us_anchors: ["^GSPC", "CL=F"]
+    fx_sensitivity: -0.10            # Exporters/shipping often mildly benefit from TWD depreciation
+    policy_sensitivity: 0.50         # Geopolitics / Red Sea / tariffs / China stimulus
+    state_guard_affinity: 0.45
+    tickers:
+      - "2603"  # 長榮
+      - "2609"  # 陽明
+      - "2615"  # 萬海
+      - "2618"  # 長榮航
+      - "2610"  # 華航
+      - "2002"  # 中鋼
+      - "1301"  # 台塑
+      - "1303"  # 南亞
+      - "1326"  # 台化
+      - "6505"  # 台塑化
+      - "1101"  # 台泥
+      - "1102"  # 亞泥
+      - "2606"  # 裕民
+
+  heavy_electric_green:
+    label: "重電、電網與政策能源"
+    us_anchors: ["^GSPC", "^IXIC"]
+    fx_sensitivity: 0.05
+    policy_sensitivity: 0.85         # Highly driven by Taipower grid resilience & energy policy
+    state_guard_affinity: 0.35
+    tickers:
+      - "1519"  # 華城
+      - "1513"  # 中興電
+      - "1503"  # 士電
+      - "1504"  # 東元
+      - "1609"  # 大亞
+      - "1605"  # 華新
+      - "9958"  # 世紀鋼
+      - "3708"  # 上緯投控
+      - "6806"  # 森崴能源
+
+  telecom_domestic_bio:
+    label: "電信、內需消費與生技防禦"
+    us_anchors: ["^GSPC", "^VIX"]
+    fx_sensitivity: 0.00
+    policy_sensitivity: 0.30
+    state_guard_affinity: 0.70       # Defensive telecoms serve as safe haven during panic
+    tickers:
+      - "2412"  # 中華電
+      - "3045"  # 台灣大
+      - "4904"  # 遠傳
+      - "1216"  # 統一
+      - "2912"  # 統一超
+      - "9910"  # 豐泰
+      - "1476"  # 儒鴻
+      - "6446"  # 藥華藥
+      - "6472"  # 保瑞
+      - "1795"  # 美時
+      - "2207"  # 和泰車
+      - "8454"  # 富邦媒
+      - "9904"  # 寶成
+      - "5904"  # 寶雅

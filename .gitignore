@@ -1,0 +1,26 @@
+# Python & virtual environments
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Local SQLite database & runtime data
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/*.db
+
+# Local secrets & environment files
+.env
+.env.*
+config/local_*.yaml
+
+# Agent / IDE / OS files
+.agents/
+.claude/
+.DS_Store
+*.log

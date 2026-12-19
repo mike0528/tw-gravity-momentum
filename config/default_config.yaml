@@ -1,0 +1,80 @@
+# TW-Gravity-Momentum Default Configuration
+database:
+  path: "data/tw_gm.sqlite"
+
+universe:
+  min_avg_turnover_twd: 30000000.0   # 20D avg daily turnover >= 3,000 萬台幣
+  min_price_twd: 5.0                 # Exclude penny/distressed shares < 5 TWD
+  max_core_pool: 250                 # Stage-2 core modeling pool size
+  watchlist:
+    - "2330"  # 台積電
+    - "2317"  # 鴻海
+    - "2454"  # 聯發科
+    - "2382"  # 廣達
+    - "2308"  # 台達電
+    - "2881"  # 富邦金
+    - "2882"  # 國泰金
+    - "2603"  # 長榮
+    - "1519"  # 華城
+    - "2412"  # 中華電
+
+data:
+  history_years: 4
+  finmind_token: ""                  # Optional FinMind API token (env TWGM_FINMIND_TOKEN overrides)
+  request_timeout_sec: 15
+  finmind_sleep_sec: 0.35
+  twse_sleep_sec: 0.25
+
+macro_fallback:
+  # Fallback values when government OpenData endpoints are unavailable or blocked
+  tw_ndc_score: 30                   # 國發會景氣對策信號綜合分數 (9-45; 23-31 綠燈)
+  tw_m1b_yoy: 4.8                    # 台灣 M1B 年增率 (%)
+  tw_m2_yoy: 5.4                     # 台灣 M2 年增率 (%)
+  tw_policy_rate: 2.0                # 台灣央行重貼現率 (%)
+
+model:
+  # Layer 1: Fundamental Gravity
+  erp_min: 0.025                     # Minimum Equity Risk Premium floor (2.5%)
+  rim_horizon_years: 5               # Residual Income projection horizon
+  rim_fade_rate: 0.18                # Annual ROE mean-reversion speed toward r_e
+  fair_value_band_pct: 0.15          # +/- 15% fundamental uncertainty band
+
+  # Layer 2: Shallow-Dish Momentum Transfer
+  beta_window_days: 60               # Rolling US/FX sensitivity window
+  sector_flux_window_days: 60        # Cross-sector lead-lag rotation window
+  retail_overheat_margin_z: 1.5      # Margin crowding penalty threshold
+  retail_overheat_daytrade_pct: 45.0 # Day-trading overheat threshold (%)
+  guard_drawdown_trigger: -0.06      # Market 20D drawdown trigger for state-guard activation
+
+  # Layer 3: Regime Weights {fundamental, momentum, policy_guard}
+  regime_weights:
+    hot_money:
+      fundamental: 0.35
+      momentum: 0.55
+      policy_guard: 0.10
+      recommended_cash_pct: 0.10
+    sector_rotation:
+      fundamental: 0.45
+      momentum: 0.45
+      policy_guard: 0.10
+      recommended_cash_pct: 0.20
+    panic_guard:
+      fundamental: 0.45
+      momentum: 0.25
+      policy_guard: 0.30
+      recommended_cash_pct: 0.35
+    macro_tighten:
+      fundamental: 0.70
+      momentum: 0.20
+      policy_guard: 0.10
+      recommended_cash_pct: 0.45
+
+portfolio:
+  top_n: 20
+  max_single_weight: 0.12            # 單一個股權重上限 12%
+  max_sector_weight: 0.35            # 單一產業群組權重上限 35%
+
+costs:
+  broker_fee_rate: 0.001425          # 券商公定手續費 0.1425%
+  broker_discount: 0.60              # 電子下單常見 6 折
+  securities_tax_rate: 0.003         # 賣出證交稅 0.3%
