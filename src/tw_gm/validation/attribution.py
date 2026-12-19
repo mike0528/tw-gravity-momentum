@@ -59,16 +59,29 @@ def analyze_live_attribution(repo: MarketRepository) -> AttributionReport:
     )
 
     factor_rows: List[Dict[str, object]] = []
-    for fk, label in FACTOR_LABELS.items():
-        valid = joined[[fk, "excess_return"]].dropna()
-        if len(valid) >= 5 and valid[fk].std() > 1e-6 and valid["excess_return"].std() > 1e-6:
-            ic, _ = spearmanr(valid[fk], valid["excess_return"])
-            ic_val = 0.0 if np.isnan(ic) else float(ic)
-        else:
-            ic_val = 0.0
-        factor_rows.append({"factor": fk, "label": label, "live_rank_ic": ic_val, "samples": len(valid)})
+    # Compute cross-sectional mean Rank IC per (horizon_days, run_id) — never pool across horizons
+    for h, h_df in joined.groupby("horizon_days"):
+        for fk, label in FACTOR_LABELS.items():
+            run_ics: List[float] = []
+            for _, r_df in h_df.groupby("run_id"):
+                valid = r_df[[fk, "excess_return"]].dropna()
+                if len(valid) >= 5 and valid[fk].std() > 1e-6 and valid["excess_return"].std() > 1e-6:
+                    ic, _ = spearmanr(valid[fk], valid["excess_return"])
+                    if not np.isnan(ic):
+                        run_ics.append(float(ic))
+            ic_val = float(np.mean(run_ics)) if run_ics else 0.0
+            factor_rows.append(
+                {
+                    "horizon_days": int(h),
+                    "factor": fk,
+                    "label": label,
+                    "live_rank_ic": ic_val,
+                    "ic_runs": len(run_ics),
+                    "samples": int(len(h_df)),
+                }
+            )
 
-    factor_ic = pd.DataFrame(factor_rows).sort_values("live_rank_ic", ascending=False)
+    factor_ic = pd.DataFrame(factor_rows).sort_values(["horizon_days", "live_rank_ic"], ascending=[True, False])
     insights = _build_insights(horizon_summary, factor_ic)
     return AttributionReport(joined, horizon_summary, factor_ic, insights)
 

@@ -33,22 +33,28 @@ def run_walk_forward_backtest(
     end_date: str | None = None,
     rebalance_days: int = 10,
     min_warmup_days: int = 65,
+    slippage_one_way: float = 0.0010,
+    rf_annual: float = 0.017,
     scenario: ScenarioOverrides | None = None,
 ) -> BacktestResult:
-    """Execute strict point-in-time rolling backtest with Taiwan fees and tax."""
+    """Execute strict point-in-time rolling backtest with next-day open execution, slippage, and Taiwan fees/tax."""
     if prices_df.empty:
         return BacktestResult(pd.DataFrame(), pd.DataFrame(), {}, pd.DataFrame())
 
     p_pivot = prices_df.pivot_table(index="trade_date", columns="ticker", values="close").sort_index()
+    p_open_pivot = prices_df.pivot_table(index="trade_date", columns="ticker", values="open").sort_index()
     all_dates = list(p_pivot.index)
-    if len(all_dates) <= min_warmup_days + rebalance_days:
+    if len(all_dates) <= min_warmup_days + rebalance_days + 1:
         return BacktestResult(pd.DataFrame(), pd.DataFrame(), {}, pd.DataFrame())
+
+    # Map each signal date t0 to the next trading day open for realistic execution
+    next_trading_day = {all_dates[i]: all_dates[i + 1] for i in range(len(all_dates) - 1)}
 
     # Benchmark series (^TWII or 0050.TW or equal-weight fallback)
     bench_s = _get_benchmark_series(macro_df, p_pivot)
 
     eval_dates = [
-        d for i, d in enumerate(all_dates)
+        d for i, d in enumerate(all_dates[:-1])
         if i >= min_warmup_days
         and (start_date is None or d >= start_date)
         and (end_date is None or d <= end_date)
@@ -66,12 +72,17 @@ def run_walk_forward_backtest(
     for idx in range(len(rebal_dates) - 1):
         t0 = rebal_dates[idx]
         t1 = rebal_dates[idx + 1]
+        t0_exec = next_trading_day.get(t0)
+        t1_exec = next_trading_day.get(t1)
+        if not t0_exec or not t1_exec:
+            continue
 
         # Strict PIT slice: only data observable on or before t0
         p_slice = prices_df[prices_df["trade_date"] <= t0]
         c_slice = chips_df[chips_df["trade_date"] <= t0] if not chips_df.empty else chips_df
         r_slice = revenues_df[revenues_df["publish_date"] <= t0] if not revenues_df.empty else revenues_df
         f_slice = financials_df[financials_df["publish_date"] <= t0] if not financials_df.empty else financials_df
+        # US close strictly before t0 is enforced inside model layer; slice defensively here as well
         m_slice = macro_df[macro_df["trade_date"] <= t0] if not macro_df.empty else macro_df
 
         out = engine.run_snapshot(
@@ -93,39 +104,56 @@ def run_walk_forward_backtest(
             if float(r.recommended_weight) > 0
         }
 
-        # Transaction cost on turnover (buy fee vs sell fee + 0.3% securities tax)
+        # Weight-drift-adjusted turnover & Taiwan transaction cost + slippage
         all_t = set(prev_weights) | set(new_weights)
         buy_turnover = sum(max(0.0, new_weights.get(t, 0.0) - prev_weights.get(t, 0.0)) for t in all_t)
         sell_turnover = sum(max(0.0, prev_weights.get(t, 0.0) - new_weights.get(t, 0.0)) for t in all_t)
-        tx_cost = buy_turnover * cfg.costs.buy_cost + sell_turnover * cfg.costs.sell_cost
+        tx_cost = (
+            buy_turnover * (cfg.costs.buy_cost + slippage_one_way)
+            + sell_turnover * (cfg.costs.sell_cost + slippage_one_way)
+        )
 
-        # Forward returns from t0 to t1
-        p0 = p_pivot.loc[t0]
-        p1 = p_pivot.loc[t1]
+        # Forward returns from next-day open (t0+1) to next rebalance open (t1+1)
+        p0 = p_open_pivot.loc[t0_exec].fillna(p_pivot.loc[t0_exec])
+        p1 = p_open_pivot.loc[t1_exec].fillna(p_pivot.loc[t1_exec])
         fwd_rets = (p1 / p0 - 1.0).replace([np.inf, -np.inf], np.nan)
 
-        port_gross_ret = sum(w * float(fwd_rets.get(t, 0.0) if pd.notna(fwd_rets.get(t, np.nan)) else 0.0) for t, w in new_weights.items())
-        port_net_ret = port_gross_ret - tx_cost
+        port_gross_ret = 0.0
+        end_values: Dict[str, float] = {}
+        for t, w in new_weights.items():
+            r_t = fwd_rets.get(t, np.nan)
+            r_val = float(r_t) if pd.notna(r_t) else 0.0
+            port_gross_ret += w * r_val
+            end_values[t] = w * (1.0 + r_val)
 
-        b_ret = float(bench_s.loc[t1] / bench_s.loc[t0] - 1.0) if (t0 in bench_s.index and t1 in bench_s.index and bench_s.loc[t0] > 0) else float(fwd_rets.mean() or 0.0)
+        port_net_ret = port_gross_ret - tx_cost
+        nav_end_factor = max(1.0 + port_net_ret, 1e-6)
+        drifted_weights = {t: v / nav_end_factor for t, v in end_values.items() if v > 0}
+
+        b_ret = (
+            float(bench_s.loc[t1_exec] / bench_s.loc[t0_exec] - 1.0)
+            if (t0_exec in bench_s.index and t1_exec in bench_s.index and bench_s.loc[t0_exec] > 0)
+            else float(fwd_rets.mean() or 0.0)
+        )
 
         # Rank IC across all scored stocks
         ic_df = out.rankings[["ticker", "composite_score"]].copy()
         ic_df["fwd_ret"] = ic_df["ticker"].map(fwd_rets.to_dict())
         ic_df = ic_df.dropna()
-        rank_ic = 0.0
+        rank_ic = float("nan")
         if len(ic_df) >= 5 and ic_df["composite_score"].std() > 0 and ic_df["fwd_ret"].std() > 0:
             corr, _ = spearmanr(ic_df["composite_score"], ic_df["fwd_ret"])
-            rank_ic = 0.0 if np.isnan(corr) else float(corr)
+            rank_ic = float("nan") if np.isnan(corr) else float(corr)
 
         nav *= (1.0 + port_net_ret)
         bench_nav *= (1.0 + b_ret)
-        prev_weights = new_weights
+        prev_weights = drifted_weights
 
         period_rows.append(
             {
                 "rebal_date": t0,
-                "next_date": t1,
+                "exec_date": t0_exec,
+                "next_date": t1_exec,
                 "regime": out.regime.dominant_regime,
                 "regime_label": out.regime.dominant_label,
                 "cash_pct": out.regime.recommended_cash_pct,
@@ -146,12 +174,12 @@ def run_walk_forward_backtest(
         return BacktestResult(pd.DataFrame(), pd.DataFrame(), {}, pd.DataFrame())
 
     equity_df = rec_df[["next_date", "nav", "bench_nav", "regime_label"]].rename(columns={"next_date": "trade_date"})
-    summary = _summarize_performance(rec_df, rebalance_days=rebalance_days)
+    summary = _summarize_performance(rec_df, rebalance_days=rebalance_days, rf_annual=rf_annual)
     regime_brk = rec_df.groupby("regime_label", as_index=False).agg(
         periods=("port_net_ret", "count"),
         avg_net_ret_pct=("port_net_ret", lambda s: float(s.mean() * 100.0)),
         avg_excess_pct=("excess_ret", lambda s: float(s.mean() * 100.0)),
-        mean_rank_ic=("rank_ic", "mean"),
+        mean_rank_ic=("rank_ic", lambda s: float(s.dropna().mean()) if not s.dropna().empty else 0.0),
         win_rate_pct=("excess_ret", lambda s: float((s > 0).mean() * 100.0)),
     )
     return BacktestResult(equity_df, rec_df, summary, regime_brk)
@@ -170,7 +198,7 @@ def _get_benchmark_series(macro_df: pd.DataFrame, p_pivot: pd.DataFrame) -> pd.S
     return (1.0 + eq_ret).cumprod()
 
 
-def _summarize_performance(rec_df: pd.DataFrame, rebalance_days: int) -> Dict[str, float]:
+def _summarize_performance(rec_df: pd.DataFrame, rebalance_days: int, rf_annual: float = 0.017) -> Dict[str, float]:
     n = len(rec_df)
     periods_per_year = 252.0 / max(rebalance_days, 1)
     total_ret = float(rec_df["nav"].iloc[-1] - 1.0)
@@ -178,14 +206,18 @@ def _summarize_performance(rec_df: pd.DataFrame, rebalance_days: int) -> Dict[st
     ann_ret = float((rec_df["nav"].iloc[-1]) ** (periods_per_year / max(n, 1)) - 1.0)
 
     r = rec_df["port_net_ret"]
-    std = float(r.std(ddof=0))
-    sharpe = float((r.mean() / std) * np.sqrt(periods_per_year)) if std > 1e-9 else 0.0
+    rf_period = rf_annual / periods_per_year
+    excess_r = r - rf_period
+    std = float(r.std(ddof=1)) if n > 1 else 0.0
+    sharpe = float((excess_r.mean() / std) * np.sqrt(periods_per_year)) if std > 1e-9 else 0.0
 
-    nav_s = rec_df["nav"]
-    mdd = float(((nav_s / nav_s.cummax()) - 1.0).min())
+    # Prepend initial NAV 1.0 so period-1 losses are included in Max Drawdown
+    nav_with_start = pd.concat([pd.Series([1.0]), rec_df["nav"].reset_index(drop=True)], ignore_index=True)
+    mdd = float(((nav_with_start / nav_with_start.cummax()) - 1.0).min())
 
-    ic_mean = float(rec_df["rank_ic"].mean())
-    ic_std = float(rec_df["rank_ic"].std(ddof=0))
+    ic_valid = rec_df["rank_ic"].dropna()
+    ic_mean = float(ic_valid.mean()) if not ic_valid.empty else 0.0
+    ic_std = float(ic_valid.std(ddof=1)) if len(ic_valid) > 1 else 0.0
     icir = float(ic_mean / ic_std) if ic_std > 1e-9 else 0.0
 
     return {

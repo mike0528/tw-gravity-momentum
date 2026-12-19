@@ -26,12 +26,21 @@ def cmd_sync() -> None:
     parser = argparse.ArgumentParser(description="Sync Taiwan & US/Macro market data to SQLite.")
     parser.add_argument("--no-finmind", action="store_true", help="Skip FinMind historical backfill.")
     parser.add_argument("--max-finmind", type=int, default=60, help="Max tickers per FinMind backfill run.")
+    parser.add_argument(
+        "--full-refresh",
+        action="store_true",
+        help="Force full 4-year auto-adjusted price backfill and re-sync FinMind financials/FCF.",
+    )
     args = parser.parse_args()
 
     cfg = load_config()
     repo = MarketRepository(cfg.database.resolve_path())
     pipeline = DataPipeline(cfg, repo)
-    stats = pipeline.sync_all(backfill_finmind=not args.no_finmind, max_finmind_tickers=args.max_finmind)
+    stats = pipeline.sync_all(
+        backfill_finmind=not args.no_finmind,
+        max_finmind_tickers=args.max_finmind,
+        full_refresh=args.full_refresh,
+    )
     eval_cnt = evaluate_pending_predictions(repo)
     print("=== Data Sync Completed ===")
     for k, v in stats.items():

@@ -111,19 +111,41 @@ class AppConfig(BaseModel):
         return mapping
 
 
+def _load_dotenv_if_present(dotenv_path: Path = PROJECT_ROOT / ".env") -> None:
+    """Load simple KEY=VALUE pairs from .env without overriding existing environment variables."""
+    if not dotenv_path.is_file():
+        return
+    for raw_line in dotenv_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
 def load_config(
     config_path: Path | None = None,
     sector_path: Path | None = None,
 ) -> AppConfig:
     """Load YAML config and sector mappings into a validated AppConfig."""
+    _load_dotenv_if_present()
     cfg_file = config_path or DEFAULT_CONFIG_PATH
     sec_file = sector_path or DEFAULT_SECTOR_PATH
 
-    with open(cfg_file, "r", encoding="utf-8") as f:
-        raw_cfg = yaml.safe_load(f) or {}
+    try:
+        with open(cfg_file, "r", encoding="utf-8") as f:
+            raw_cfg = yaml.safe_load(f) or {}
+    except yaml.YAMLError as exc:
+        raise ValueError(f"設定檔 YAML 格式錯誤 ({cfg_file}): {exc}") from exc
 
-    with open(sec_file, "r", encoding="utf-8") as f:
-        raw_sec = yaml.safe_load(f) or {}
+    try:
+        with open(sec_file, "r", encoding="utf-8") as f:
+            raw_sec = yaml.safe_load(f) or {}
+    except yaml.YAMLError as exc:
+        raise ValueError(f"產業對照檔 YAML 格式錯誤 ({sec_file}): {exc}") from exc
 
     raw_cfg["sectors"] = raw_sec.get("sectors", {})
     cfg = AppConfig.model_validate(raw_cfg)

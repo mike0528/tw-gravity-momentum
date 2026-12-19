@@ -8,6 +8,7 @@ from typing import Dict
 import numpy as np
 import pandas as pd
 
+from tw_gm.backtest.pit_aligner import subtract_days
 from tw_gm.config import AppConfig
 from tw_gm.model.fundamental import MacroBaseline, compute_fundamental_gravity, compute_macro_baseline
 from tw_gm.model.momentum_field import SectorFieldSnapshot, compute_momentum_transfer_field
@@ -69,8 +70,11 @@ class GravityMomentumEngine:
             betas=betas,
         )
 
-        # Macro baseline summary
-        p_elig = prices_df[prices_df["trade_date"] <= as_of_date].sort_values(["ticker", "trade_date"])
+        # Macro baseline summary (exclude stale/delisted quotes older than 10 days)
+        min_active_date = subtract_days(as_of_date, 10)
+        p_elig = prices_df[
+            (prices_df["trade_date"] <= as_of_date) & (prices_df["trade_date"] >= min_active_date)
+        ].sort_values(["ticker", "trade_date"])
         p_latest = p_elig.groupby("ticker", as_index=False).tail(1)
         macro_base = compute_macro_baseline(p_latest, macro_df, as_of_date, self.cfg)
 
@@ -130,11 +134,33 @@ class GravityMomentumEngine:
         w_sum = w_f + w_m + w_g
         w_f, w_m, w_g = w_f / w_sum, w_m / w_sum, w_g / w_sum
 
-        guard_boost = 0.25 if scen.force_state_guard else 0.0
+        # Store effective normalized weights and exact factor contributions for waterfall parity
+        merged["eff_w_fundamental"] = w_f
+        merged["eff_w_momentum"] = w_m
+        merged["eff_w_guard"] = w_g
+
+        merged["contrib_fundamental"] = w_f * merged["fundamental_score"]
+        merged["contrib_us_fx"] = w_m * 0.30 * merged["us_fx_score"]
+        merged["contrib_chip"] = w_m * 0.30 * merged["chip_flow_score"]
+        merged["contrib_flux"] = w_m * 0.25 * merged["sector_flux_score"]
+        merged["contrib_trend"] = w_m * 0.15 * merged["trend_score"]
+        merged["contrib_retail"] = w_m * merged["retail_penalty"]
+        merged["contrib_guard"] = w_g * merged["policy_guard_score"]
+
+        # Note: force_state_guard already shifts regime weights toward panic_guard in Layer 3;
+        # do NOT triple-count guard_boost and scenario_adj.
+        raw_mom_sum = (
+            0.30 * merged["us_fx_score"]
+            + 0.30 * merged["chip_flow_score"]
+            + 0.25 * merged["sector_flux_score"]
+            + 0.15 * merged["trend_score"]
+            + merged["retail_penalty"]
+        )
+        merged["contrib_mom_clip"] = w_m * (merged["momentum_score"] - raw_mom_sum)
         merged["composite_score"] = (
             w_f * merged["fundamental_score"]
             + w_m * merged["momentum_score"]
-            + (w_g + guard_boost) * merged["policy_guard_score"]
+            + w_g * merged["policy_guard_score"]
             + scenario_adj
         )
 
@@ -170,19 +196,18 @@ class GravityMomentumEngine:
     def _compute_scenario_adjustment(df: pd.DataFrame, scen: ScenarioOverrides) -> pd.Series:
         adj = np.zeros(len(df), dtype=float)
         if abs(scen.us_tech_shock) > 1e-6:
-            tech_sens = df["beta_sox"].abs() * 0.6 + df["beta_nvda"].abs() * 0.4
+            # Preserve beta sign so negatively correlated hedges aren't penalized in a tech selloff
+            tech_sens = df["beta_sox"].clip(lower=-1.0, upper=2.5) * 0.6 + df["beta_nvda"].clip(lower=-1.0, upper=2.5) * 0.4
             adj += scen.us_tech_shock * tech_sens.to_numpy() * 0.6
         if scen.geopolitical_tariff_risk > 1e-6:
             adj -= scen.geopolitical_tariff_risk * df["policy_sensitivity"].to_numpy() * 0.7
         if abs(scen.electricity_policy_boost) > 1e-6:
             is_grid = (df["sector_key"] == "heavy_electric_green").astype(float).to_numpy()
             adj += scen.electricity_policy_boost * (is_grid * 0.8 - (1.0 - is_grid) * 0.1)
-        if scen.force_state_guard:
-            adj += df["policy_guard_score"].clip(lower=0.0).to_numpy() * 0.35
         return pd.Series(adj, index=df.index)
 
     def _allocate_weights(self, ranked_df: pd.DataFrame, cash_pct: float) -> pd.Series:
-        """Inverse-volatility risk-parity weighting across Top-N with sector & single caps."""
+        """Inverse-volatility risk-parity weighting across Top-N with iterative water-filling caps."""
         weights = pd.Series(0.0, index=ranked_df.index)
         equity_budget = max(0.0, 1.0 - cash_pct)
         eligible = ranked_df[(ranked_df["composite_score"] > 0.0) & (ranked_df["is_attention"] == 0)].head(
@@ -192,17 +217,53 @@ class GravityMomentumEngine:
             return weights
 
         raw = eligible["composite_score"].clip(lower=0.05) / eligible["vol_20d"].clip(lower=0.10)
-        w = raw / raw.sum() * equity_budget
-
-        # Enforce single-stock and sector caps iteratively
+        base_prop = raw / raw.sum()
         max_single = self.cfg.portfolio.max_single_weight
         max_sector = self.cfg.portfolio.max_sector_weight
-        w = w.clip(upper=max_single)
+        sec_map = eligible["sector_key"]
 
-        for sec, idx in eligible.groupby("sector_key").groups.items():
-            sec_sum = float(w.loc[idx].sum())
-            if sec_sum > max_sector:
-                w.loc[idx] = w.loc[idx] * (max_sector / sec_sum)
+        # Iterative water-filling redistribution so equity_budget is fully invested when feasible
+        w = pd.Series(0.0, index=eligible.index)
+        locked = pd.Series(False, index=eligible.index)
+        remaining = equity_budget
+
+        for _ in range(15):
+            free_idx = w.index[~locked]
+            if free_idx.empty or remaining <= 1e-6:
+                break
+            prop = base_prop.loc[free_idx]
+            if prop.sum() <= 1e-12:
+                break
+            prop = prop / prop.sum()
+            cand = w.copy()
+            cand.loc[free_idx] = w.loc[free_idx] + remaining * prop
+
+            newly_locked = False
+            # Single-stock cap check
+            over_single = free_idx[cand.loc[free_idx] > max_single + 1e-9]
+            if len(over_single) > 0:
+                w.loc[over_single] = max_single
+                locked.loc[over_single] = True
+                newly_locked = True
+            else:
+                # Sector cap check
+                for sec, idx in sec_map.loc[free_idx].groupby(sec_map.loc[free_idx]).groups.items():
+                    sec_all = eligible.index[sec_map == sec]
+                    sec_locked_sum = float(w.loc[sec_all[locked.loc[sec_all]]].sum())
+                    sec_cand_sum = float(cand.loc[sec_all].sum())
+                    if sec_cand_sum > max_sector + 1e-9:
+                        room = max(0.0, max_sector - sec_locked_sum)
+                        sec_free = sec_all[~locked.loc[sec_all]]
+                        sp = base_prop.loc[sec_free]
+                        if sp.sum() > 0:
+                            w.loc[sec_free] = np.minimum(max_single, room * (sp / sp.sum()))
+                        locked.loc[sec_free] = True
+                        newly_locked = True
+
+            if not newly_locked:
+                w = cand
+                break
+            remaining = max(0.0, equity_budget - float(w.loc[locked].sum()))
 
         weights.loc[w.index] = w
         return weights.round(4)

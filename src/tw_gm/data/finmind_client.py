@@ -155,12 +155,23 @@ class FinMindClient:
         bs_p = pivot_stmt(bs)
         cf_p = pivot_stmt(cf)
 
+        # De-cumulate Taiwan IFRS YTD cash flow items into standalone quarterly values
+        ocf_q_s = (
+            _de_cumulate_ytd(cf_p["CashFlowsFromOperatingActivities"])
+            if not cf_p.empty and "CashFlowsFromOperatingActivities" in cf_p.columns
+            else pd.Series(dtype=float)
+        )
+        capex_col = next(
+            (c for c in ["PropertyAndPlantAndEquipment", "AcquisitionOfPropertyPlantAndEquipment"] if not cf_p.empty and c in cf_p.columns),
+            None,
+        )
+        capex_q_s = _de_cumulate_ytd(cf_p[capex_col]) if capex_col else pd.Series(dtype=float)
+
         all_dates = sorted(set(inc_p.index).intersection(set(bs_p.index)))
         records: list[dict[str, Any]] = []
         for dt in all_dates:
             ir = inc_p.loc[dt]
             br = bs_p.loc[dt]
-            cr = cf_p.loc[dt] if not cf_p.empty and dt in cf_p.index else pd.Series(dtype=float)
 
             rev = _first_valid(ir, ["Revenue", "TotalConsolidatedOperatingRevenue"])
             gp = _first_valid(ir, ["GrossProfit"])
@@ -173,19 +184,16 @@ class FinMindClient:
             liab = _first_valid(br, ["TotalLiabilities", "Liabilities"])
             capital = _first_valid(br, ["OrdinaryShare", "CapitalStock"])
 
-            ocf = _first_valid(cr, ["CashFlowsFromOperatingActivities"])
-            capex = _first_valid(cr, ["PropertyAndPlantAndEquipment", "AcquisitionOfPropertyPlantAndEquipment"])
+            ocf = float(ocf_q_s.loc[dt]) if (dt in ocf_q_s.index and pd.notna(ocf_q_s.loc[dt])) else None
+            capex = float(capex_q_s.loc[dt]) if (dt in capex_q_s.index and pd.notna(capex_q_s.loc[dt])) else None
 
-            # Estimate shares from OrdinaryShare (par value 10 TWD in Taiwan)
-            shares = (capital / 10.0) if (capital and capital > 0) else None
-            if not shares and ni and eps and abs(eps) > 1e-4:
-                shares = abs(ni / eps)
+            # Estimate shares robustly across flexible par-value stocks (e.g. * tickers: NT$1/2.5/5/10)
+            shares = _estimate_shares(ni=ni, eps=eps, capital=capital)
 
             bvps = (equity / shares) if (equity and shares and shares > 0) else None
             gross_margin = (gp / rev) if (gp is not None and rev and rev > 0) else None
             op_margin = (op_inc / rev) if (op_inc is not None and rev and rev > 0) else None
             net_margin = (ni / rev) if (ni is not None and rev and rev > 0) else None
-            # Annualize single-quarter ROE proxy safely (or use TTM later in model)
             roe_q = (ni / equity) if (ni is not None and equity and equity > 0) else None
             asset_turnover = (rev / assets) if (rev and assets and assets > 0) else None
             eq_mult = (assets / equity) if (assets and equity and equity > 0) else None
@@ -212,6 +220,53 @@ class FinMindClient:
                 }
             )
         return pd.DataFrame(records)
+
+
+def _estimate_shares(
+    ni: float | None,
+    eps: float | None,
+    capital: float | None,
+) -> float | None:
+    """Estimate share count robustly across flexible par-value stocks (e.g. * tickers)."""
+    # Priority 1: Net Income / EPS is immune to par-value differences (NT$10 vs NT$2.5 vs NT$1 vs NT$5)
+    if ni is not None and eps is not None and abs(eps) >= 0.05 and (ni * eps > 0):
+        est = ni / eps
+        if est > 1e5:
+            if capital and capital > 0:
+                implied_par = capital / est
+                if 0.2 <= implied_par <= 25.0:
+                    return est
+            else:
+                return est
+    # Priority 2: Standard NT$10 par-value fallback when EPS is near zero or missing
+    if capital and capital > 0:
+        return capital / 10.0
+    return None
+
+
+def _de_cumulate_ytd(cf_series: pd.Series) -> pd.Series:
+    """Convert Taiwan IFRS YTD cumulative cash flow series (indexed by YYYY-MM-DD) to standalone quarterly."""
+    if cf_series is None or cf_series.empty:
+        return pd.Series(dtype=float)
+    s = pd.to_numeric(cf_series, errors="coerce").sort_index()
+    out = pd.Series(index=s.index, dtype=float)
+    prev_year: int | None = None
+    prev_val: float | None = None
+    for dt_str, val in s.items():
+        dt = pd.Timestamp(str(dt_str))
+        if pd.isna(val):
+            out.loc[dt_str] = float("nan")
+            continue
+        v = float(val)
+        if dt.month == 3:
+            out.loc[dt_str] = v
+        elif prev_year == dt.year and prev_val is not None:
+            out.loc[dt_str] = v - prev_val
+        else:
+            out.loc[dt_str] = float("nan")
+        prev_year = dt.year
+        prev_val = v
+    return out
 
 
 def _first_valid(series: pd.Series, keys: list[str]) -> float | None:

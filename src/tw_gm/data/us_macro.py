@@ -96,7 +96,7 @@ class UsMacroClient:
                     start=start_date,
                     end=end_dt,
                     progress=False,
-                    auto_adjust=False,
+                    auto_adjust=True,
                     group_by="ticker",
                     threads=True,
                 )

@@ -50,7 +50,7 @@ def main() -> None:
     # Sidebar: Sync, Scenario Sliders, Ledger Actions
     with st.sidebar:
         st.header("⚙️ 控制中心與情境模擬")
-        if st.button("🔄 同步最新台股與美股總經資料", use_container_width=True):
+        if st.button("🔄 同步最新台股與美股總經資料", width="stretch"):
             with st.spinner("正在同步 TWSE/TPEx、美股指標與 FinMind..."):
                 pipe = DataPipeline(cfg, repo)
                 stats = pipe.sync_all(backfill_finmind=True, max_finmind_tickers=40)
@@ -98,7 +98,7 @@ def main() -> None:
 
     with st.sidebar:
         st.divider()
-        if st.button("📝 將本次推演寫入即時印證帳本", use_container_width=True):
+        if st.button("📝 將本次推演寫入即時印證帳本", width="stretch"):
             run_id, logged = record_live_prediction(repo, out)
             eval_cnt = evaluate_pending_predictions(repo)
             st.success(f"已記錄 {logged} 檔至帳本 ({run_id})，並新結算 {eval_cnt} 筆到期預測。")
@@ -208,7 +208,7 @@ def main() -> None:
 
             st.dataframe(
                 sec_df[["label", "stock_count", "net_transfer_flux", "capital_potential", "valuation_stretch", "ret_20d_avg_pct"]].round(3),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 
@@ -254,7 +254,7 @@ def main() -> None:
                 "composite_score", "recommended_weight", "valuation_method",
             ]
             avail_cols = [c for c in disp_cols if c in view.columns]
-            st.dataframe(view[avail_cols].round(3), use_container_width=True, hide_index=True)
+            st.dataframe(view[avail_cols].round(3), width="stretch", hide_index=True)
 
     # ---------------- Tab 4: Single-Stock X-Ray ----------------
     with tab4:
@@ -269,22 +269,23 @@ def main() -> None:
 
             k1, k2, k3, k4, k5 = st.columns(5)
             k1.metric("收盤價", f"{row['close']:.2f}")
-            k2.metric("RIM 公允價值中軸", f"{row['fair_value_mid']:.2f}", f"{row['valuation_gap_pct']:+.1f}%")
+            k2.metric(f"公允價值中軸 ({row['valuation_method']})", f"{row['fair_value_mid']:.2f}", f"{row['valuation_gap_pct']:+.1f}%")
             k3.metric("TTM ROE / 營收YoY", f"{row['ttm_roe']:.1%}", f"YoY {row['rev_yoy_pct']:+.1f}%")
             k4.metric("費半 Beta / 匯率 Beta", f"{row['beta_sox']:.2f} / {row['beta_fx']:.2f}")
             k5.metric("綜合評分 / 建議權重", f"{row['composite_score']:+.2f}", f"{row['recommended_weight']:.1%}")
 
             c_left, c_right = st.columns(2)
             with c_left:
-                # Factor Contribution Waterfall
-                w = out.regime.blended_weights
+                # Factor Contribution Waterfall (exact parity with engine composite_score)
                 comps = [
-                    ("經濟與基本面引力", w["fundamental"] * float(row["fundamental_score"])),
-                    ("美股與匯率傳導", w["momentum"] * 0.30 * float(row["us_fx_score"])),
-                    ("三大法人籌碼動能", w["momentum"] * 0.30 * float(row["chip_flow_score"])),
-                    ("產業動能移轉通量", w["momentum"] * 0.25 * float(row["sector_flux_score"])),
-                    ("散戶過熱/漲跌停阻尼", w["momentum"] * float(row["retail_penalty"])),
-                    ("國家隊護盤位能", w["policy_guard"] * float(row["policy_guard_score"])),
+                    ("經濟與基本面引力", float(row["contrib_fundamental"])),
+                    ("美股與匯率傳導", float(row["contrib_us_fx"])),
+                    ("三大法人籌碼動能", float(row["contrib_chip"])),
+                    ("產業動能移轉通量", float(row["contrib_flux"])),
+                    ("短期價量趨勢", float(row["contrib_trend"])),
+                    ("散戶過熱/漲停阻尼", float(row["contrib_retail"])),
+                    ("動能邊界截斷調整", float(row["contrib_mom_clip"])),
+                    ("國家隊護盤位能", float(row["contrib_guard"])),
                     ("情境/法規事件調節", float(row["scenario_adj"])),
                 ]
                 fig_wf = go.Figure(
@@ -325,8 +326,9 @@ def main() -> None:
         st.subheader("1️⃣ 歷史滾動推估 (Walk-Forward PIT Backtest)")
         bt_col1, bt_col2 = st.columns([1, 3])
         rebal_step = bt_col1.selectbox("再平衡週期 (交易日)", options=[5, 10, 20], index=1)
+        apply_scen_bt = bt_col1.checkbox("套用左側情境滑桿至歷史回測", value=False)
         if bt_col1.button("▶️ 執行歷史無前視偏誤回測"):
-            with st.spinner("正在執行 Walk-Forward 滾動回測（扣除手續費與 0.3% 證交稅）..."):
+            with st.spinner("正在執行 Walk-Forward 滾動回測（次日開盤成交，扣除滑價、手續費與 0.3% 證交稅）..."):
                 bt = run_walk_forward_backtest(
                     cfg=cfg,
                     universe_df=univ,
@@ -336,7 +338,7 @@ def main() -> None:
                     financials_df=fins,
                     macro_df=macro,
                     rebalance_days=rebal_step,
-                    scenario=scenario,
+                    scenario=scenario if apply_scen_bt else ScenarioOverrides(),
                 )
                 st.session_state["last_bt"] = bt
 
@@ -358,7 +360,7 @@ def main() -> None:
             st.plotly_chart(fig_eq, use_container_width=True)
 
             if not bt.regime_breakdown.empty:
-                st.dataframe(bt.regime_breakdown.round(3), use_container_width=True, hide_index=True)
+                st.dataframe(bt.regime_breakdown.round(3), width="stretch", hide_index=True)
 
         st.divider()
         st.subheader("2️⃣ 現階段資料即時推演印證帳本 (Live Prediction Ledger)")
@@ -369,7 +371,7 @@ def main() -> None:
         if not attr.factor_ic.empty:
             c_ic1, c_ic2 = st.columns(2)
             with c_ic1:
-                st.dataframe(attr.horizon_summary.round(2), use_container_width=True, hide_index=True)
+                st.dataframe(attr.horizon_summary.round(2), width="stretch", hide_index=True)
             with c_ic2:
                 fig_fic = px.bar(
                     attr.factor_ic,
@@ -377,7 +379,7 @@ def main() -> None:
                     y="live_rank_ic",
                     color="live_rank_ic",
                     color_continuous_scale="RdYlGn",
-                    title="實盤因子解釋力 (Live Rank IC)",
+                    title="實盤因子解釋力 (Live Rank IC，依預測週期分層)",
                 )
                 fig_fic.update_layout(height=300)
                 st.plotly_chart(fig_fic, use_container_width=True)
@@ -392,7 +394,7 @@ def main() -> None:
                         "composite_score", "recommended_weight", "expected_direction",
                     ]
                 ].round(3),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 

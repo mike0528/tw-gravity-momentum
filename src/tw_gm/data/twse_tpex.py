@@ -18,6 +18,11 @@ TPEX_OPENAPI_BASE = "https://www.tpex.org.tw/openapi/v1"
 TWSE_WEB_BASE = "https://www.twse.com.tw/rwd/zh"
 
 
+def _is_common_stock_code(code: str) -> bool:
+    """Only accept 4-digit Taiwan common stocks (exclude 00xx ETFs and 91xx TDRs)."""
+    return len(code) == 4 and code.isdigit() and not code.startswith(("00", "91"))
+
+
 class TwseTpexClient:
     """Fetches market-wide TWSE & TPEx daily prices, valuations, chips, and monthly revenues."""
 
@@ -30,7 +35,14 @@ class TwseTpexClient:
         polite_sleep(self.sleep_sec)
         resp = self.session.get(url, params=params, timeout=self.timeout_sec)
         resp.raise_for_status()
-        return resp.json()
+        text = resp.text.strip()
+        if not text:
+            return {}
+        try:
+            return resp.json()
+        except ValueError:
+            logger.debug("Non-JSON response from %s (status=%s, len=%d)", url, resp.status_code, len(text))
+            return {}
 
     def fetch_twse_daily_all(self, trade_date: str | None = None) -> pd.DataFrame:
         """Fetch latest TWSE daily quotes (STOCK_DAY_ALL) + valuation (BWIBBU_ALL)."""
@@ -54,7 +66,7 @@ class TwseTpexClient:
         if isinstance(rows_price, list):
             for r in rows_price:
                 code = str(r.get("Code", "")).strip()
-                if not code or not code.isdigit() or len(code) != 4:
+                if not _is_common_stock_code(code):
                     continue
                 close = parse_tw_number(r.get("ClosingPrice"))
                 if close is None or close <= 0:
@@ -105,7 +117,7 @@ class TwseTpexClient:
         if isinstance(rows_price, list):
             for r in rows_price:
                 code = str(r.get("SecuritiesCompanyCode", "")).strip()
-                if not code or not code.isdigit() or len(code) != 4:
+                if not _is_common_stock_code(code):
                     continue
                 close = parse_tw_number(r.get("Close"))
                 if close is None or close <= 0:
@@ -150,22 +162,25 @@ class TwseTpexClient:
         if not rows or not fields:
             return pd.DataFrame()
 
-        # Identify columns robustly by Chinese header
-        def find_col(substr: str, default_idx: int) -> int:
+        # Identify columns robustly by Chinese header (exact match first, then substring)
+        def find_col(exact_names: tuple[str, ...], substr: str, default_idx: int) -> int:
+            for idx, name in enumerate(fields):
+                if str(name).strip() in exact_names:
+                    return idx
             for idx, name in enumerate(fields):
                 if substr in str(name):
                     return idx
             return default_idx
 
         idx_code = 0
-        idx_foreign = find_col("外陸資買賣超股數(不含外資自營商)", 4)
-        idx_trust = find_col("投信買賣超股數", 10)
-        idx_dealer = find_col("自營商買賣超股數", 11)
+        idx_foreign = find_col(("外陸資買賣超股數(不含外資自營商)",), "外陸資買賣超股數(不含外資自營商)", 4)
+        idx_trust = find_col(("投信買賣超股數",), "投信買賣超股數", 10)
+        idx_dealer = find_col(("自營商買賣超股數",), "自營商買賣超股數", 11)
 
         records = []
         for r in rows:
             code = str(r[idx_code]).strip()
-            if not code.isdigit() or len(code) != 4:
+            if not _is_common_stock_code(code):
                 continue
             records.append(
                 {
@@ -202,7 +217,7 @@ class TwseTpexClient:
             if len(r) < 13:
                 continue
             code = str(r[0]).strip()
-            if not code.isdigit() or len(code) != 4:
+            if not _is_common_stock_code(code):
                 continue
             prev_margin = parse_tw_number(r[5]) or 0.0
             curr_margin = parse_tw_number(r[6]) or 0.0
@@ -228,17 +243,31 @@ class TwseTpexClient:
         if not isinstance(data, dict) or data.get("stat") != "OK":
             return pd.DataFrame()
         tables = data.get("tables", [])
-        target = tables[1] if len(tables) > 1 else (tables[0] if tables else None)
+        target = None
+        for t in tables:
+            title = str(t.get("title", ""))
+            fields = [str(f) for f in t.get("fields", [])]
+            if ("當日沖銷" in title or any("當日沖銷交易成交股數" in f for f in fields)) and t.get("data"):
+                target = t
+                break
+        if target is None:
+            target = tables[1] if len(tables) > 1 else (tables[0] if tables else None)
         if not target:
             return pd.DataFrame()
+        t_fields = [str(f) for f in target.get("fields", [])]
+        dt_vol_idx = 3
+        for idx, name in enumerate(t_fields):
+            if "當日沖銷交易成交股數" in name:
+                dt_vol_idx = idx
+                break
         records = []
         for r in target.get("data", []):
-            if len(r) < 4:
+            if len(r) <= dt_vol_idx:
                 continue
             code = str(r[0]).strip()
-            if not code.isdigit() or len(code) != 4:
+            if not _is_common_stock_code(code):
                 continue
-            dt_vol = parse_tw_number(r[3]) or 0.0
+            dt_vol = parse_tw_number(r[dt_vol_idx]) or 0.0
             records.append(
                 {
                     "ticker": code,
@@ -265,7 +294,7 @@ class TwseTpexClient:
                 continue
             for r in rows:
                 code = str(r.get("公司代號", "")).strip()
-                if not code.isdigit() or len(code) != 4:
+                if not _is_common_stock_code(code):
                     continue
                 ym = str(r.get("資料年月", "")).strip()
                 # Format is ROC YYYMM e.g. '11510' or '11305'
@@ -278,15 +307,15 @@ class TwseTpexClient:
                 else:
                     continue
                 rev_month = f"{year:04d}-{month:02d}"
-                rev = parse_tw_number(r.get("營業收入-當月營收"))
-                if rev is None:
+                rev_thousand = parse_tw_number(r.get("營業收入-當月營收"))
+                if rev_thousand is None:
                     continue
                 records.append(
                     {
                         "ticker": code,
                         "rev_month": rev_month,
                         "publish_date": infer_revenue_publish_date(rev_month),
-                        "revenue": rev,
+                        "revenue": rev_thousand * 1000.0,  # 千元 -> 元，與 FinMind 單位統一
                         "yoy_pct": parse_tw_number(r.get("營業收入-去年同月增減(%)")),
                         "mom_pct": parse_tw_number(r.get("營業收入-上月比較增減(%)")),
                     }

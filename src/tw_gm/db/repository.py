@@ -24,6 +24,7 @@ class MarketRepository:
     def connect(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON;")
         try:
             yield conn
             conn.commit()
@@ -32,6 +33,40 @@ class MarketRepository:
             raise
         finally:
             conn.close()
+
+    def upsert_chips_preserve_existing(self, df: pd.DataFrame) -> int:
+        """Upsert daily_chips without overwriting existing non-null day_trade_ratio or non-zero gov_bank_est_net."""
+        if df is None or df.empty:
+            return 0
+        cols = [
+            "ticker", "trade_date", "foreign_net", "trust_net", "dealer_net",
+            "margin_balance", "margin_change", "short_balance", "day_trade_ratio", "gov_bank_est_net",
+        ]
+        sql = """
+        INSERT INTO daily_chips (
+            ticker, trade_date, foreign_net, trust_net, dealer_net,
+            margin_balance, margin_change, short_balance, day_trade_ratio, gov_bank_est_net
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(ticker, trade_date) DO UPDATE SET
+            foreign_net = excluded.foreign_net,
+            trust_net = excluded.trust_net,
+            dealer_net = excluded.dealer_net,
+            margin_balance = COALESCE(excluded.margin_balance, daily_chips.margin_balance),
+            margin_change = COALESCE(excluded.margin_change, daily_chips.margin_change),
+            short_balance = COALESCE(excluded.short_balance, daily_chips.short_balance),
+            day_trade_ratio = COALESCE(excluded.day_trade_ratio, daily_chips.day_trade_ratio),
+            gov_bank_est_net = CASE
+                WHEN excluded.gov_bank_est_net != 0 THEN excluded.gov_bank_est_net
+                ELSE daily_chips.gov_bank_est_net
+            END
+        """
+        records = [
+            tuple(None if pd.isna(v) else (v.item() if hasattr(v, "item") else v) for v in row)
+            for row in df[cols].itertuples(index=False, name=None)
+        ]
+        with self.connect() as conn:
+            conn.executemany(sql, records)
+        return len(records)
 
     def init_schema(self) -> None:
         sql = SCHEMA_PATH.read_text(encoding="utf-8")
@@ -182,7 +217,27 @@ class MarketRepository:
         with self.connect() as conn:
             return pd.read_sql_query(sql, conn, params=params)
 
-    def load_ledger(self, limit: int | None = None) -> pd.DataFrame:
+    def reset_core_pool(self) -> None:
+        with self.connect() as conn:
+            conn.execute("UPDATE universe_stocks SET is_core_pool = 0;")
+
+    def load_ledger(self, limit: int | None = None, limit_runs: int | None = None) -> pd.DataFrame:
+        if limit_runs is not None:
+            sql = """
+            SELECT * FROM prediction_ledger
+            WHERE run_id IN (
+                SELECT run_id FROM (
+                    SELECT run_id, MAX(created_at) AS mc
+                    FROM prediction_ledger
+                    GROUP BY run_id
+                    ORDER BY mc DESC
+                    LIMIT ?
+                )
+            )
+            ORDER BY as_of_date DESC, composite_score DESC
+            """
+            with self.connect() as conn:
+                return pd.read_sql_query(sql, conn, params=[int(limit_runs)])
         lim = f"LIMIT {int(limit)}" if limit else ""
         sql = f"SELECT * FROM prediction_ledger ORDER BY as_of_date DESC, composite_score DESC {lim}"
         with self.connect() as conn:

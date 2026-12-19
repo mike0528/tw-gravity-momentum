@@ -1,0 +1,114 @@
+{
+  "as_of_date": "2026-12-18",
+  "live_snapshot": {
+    "dominant_regime": "hot_money",
+    "dominant_label": "熱錢外溢多頭",
+    "probabilities": {
+      "hot_money": 0.3415,
+      "sector_rotation": 0.3319,
+      "panic_guard": 0.0524,
+      "macro_tighten": 0.2742
+    },
+    "recommended_cash_pct": 0.2423,
+    "actual_invested_weight_sum": 0.7578,
+    "actual_implied_cash_pct": 0.2422,
+    "max_waterfall_diff": 2.220446049250313e-16,
+    "top10_valuation_methods": {
+      "MarketMultipleFallback": 6,
+      "RIM+DuPont": 4
+    },
+    "bottom10_valuation_methods": {
+      "MarketMultipleFallback": 6,
+      "RIM+DuPont": 4
+    }
+  },
+  "unbiased_backtest_2024_01_01_rebal_10": {
+    "periods": 71.0,
+    "total_return_pct": 35.5424,
+    "benchmark_return_pct": 121.4217,
+    "excess_return_pct": -85.8793,
+    "annualized_return_pct": 11.398,
+    "sharpe_ratio": 0.7245,
+    "max_drawdown_pct": -15.0167,
+    "mean_rank_ic": 0.0264,
+    "icir": 0.1679,
+    "excess_win_rate_pct": 38.0282,
+    "avg_turnover_pct": 48.2258
+  },
+  "regime_breakdown": [
+    {
+      "regime_label": "恐慌殺盤護盤",
+      "periods": 10,
+      "avg_net_ret_pct": -0.2058,
+      "avg_excess_pct": -1.6445,
+      "mean_rank_ic": -0.1021,
+      "win_rate_pct": 40.0
+    },
+    {
+      "regime_label": "熱錢外溢多頭",
+      "periods": 24,
+      "avg_net_ret_pct": 0.906,
+      "avg_excess_pct": -1.2002,
+      "mean_rank_ic": 0.0234,
+      "win_rate_pct": 29.1667
+    },
+    {
+      "regime_label": "高檔震盪挪移",
+      "periods": 37,
+      "avg_net_ret_pct": 0.3654,
+      "avg_excess_pct": -0.3287,
+      "mean_rank_ic": 0.0631,
+      "win_rate_pct": 43.2432
+    }
+  ],
+  "attribution_factor_ic": [
+    {
+      "horizon_days": 5,
+      "factor": "sector_flux_score",
+      "label": "產業動能移轉通量",
+      "live_rank_ic": 0.2375,
+      "ic_runs": 2,
+      "samples": 81
+    },
+    {
+      "horizon_days": 5,
+      "factor": "chip_flow_score",
+      "label": "三大法人籌碼動能",
+      "live_rank_ic": 0.2354,
+      "ic_runs": 2,
+      "samples": 81
+    },
+    {
+      "horizon_days": 5,
+      "factor": "fundamental_score",
+      "label": "經濟與基本面引力",
+      "live_rank_ic": 0.2332,
+      "ic_runs": 2,
+      "samples": 81
+    },
+    {
+      "horizon_days": 5,
+      "factor": "retail_penalty",
+      "label": "散戶過熱阻尼",
+      "live_rank_ic": 0.2036,
+      "ic_runs": 2,
+      "samples": 81
+    },
+    {
+      "horizon_days": 5,
+      "factor": "us_fx_score",
+      "label": "美股與匯率傳導",
+      "live_rank_ic": -0.0319,
+      "ic_runs": 2,
+      "samples": 81
+    },
+    {
+      "horizon_days": 5,
+      "factor": "policy_guard_score",
+      "label": "國家隊護盤位能",
+      "live_rank_ic": -0.173,
+      "ic_runs": 1,
+      "samples": 81
+    }
+  ]
+}

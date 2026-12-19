@@ -37,7 +37,12 @@ class DataPipeline:
             timeout_sec=cfg.data.request_timeout_sec,
         )
 
-    def sync_all(self, backfill_finmind: bool = True, max_finmind_tickers: int = 80) -> Dict[str, int]:
+    def sync_all(
+        self,
+        backfill_finmind: bool = True,
+        max_finmind_tickers: int = 80,
+        full_refresh: bool = False,
+    ) -> Dict[str, int]:
         """Run full incremental sync: market screen -> core pool -> US/macro -> chips/financials."""
         stats: Dict[str, int] = {}
         start_hist = (date.today() - timedelta(days=365 * self.cfg.data.history_years)).isoformat()
@@ -96,13 +101,14 @@ class DataPipeline:
 
         # 3. Historical daily OHLCV backfill via yfinance (fast batch)
         latest_price_dt = self.repo.get_latest_date("daily_prices")
-        yf_start = start_hist if not latest_price_dt else (
+        yf_start = start_hist if (full_refresh or not latest_price_dt) else (
             date.fromisoformat(latest_price_dt) - timedelta(days=10)
         ).isoformat()
         # Check if we actually have multi-year history yet
-        existing_prices = self.repo.load_prices(tickers=core_tickers[:5])
-        if existing_prices.empty or existing_prices["trade_date"].nunique() < 60:
-            yf_start = start_hist
+        if not full_refresh:
+            existing_prices = self.repo.load_prices(tickers=core_tickers[:5])
+            if existing_prices.empty or existing_prices["trade_date"].nunique() < 60:
+                yf_start = start_hist
 
         try:
             hist_prices = self.macro.fetch_tw_stock_history_yf(core_pairs, start_date=yf_start)
@@ -132,7 +138,10 @@ class DataPipeline:
         # 6. FinMind historical backfill for chips, revenues, and quarterly financials
         if backfill_finmind:
             stats["finmind_tickers_synced"] = self._sync_finmind_core(
-                core_tickers, start_date=start_hist, max_tickers=max_finmind_tickers
+                core_tickers,
+                start_date=start_hist,
+                max_tickers=max_finmind_tickers,
+                force_refresh=full_refresh,
             )
 
         return stats
@@ -170,6 +179,9 @@ class DataPipeline:
                 "updated_at": now_str,
             }
         )
+        # Reset stale core_pool flags so dropped tickers don't inflate the pool past max_core_pool
+        with self.repo.connect() as conn:
+            conn.execute("UPDATE universe_stocks SET is_core_pool = 0")
         self.repo.upsert_dataframe("universe_stocks", univ_df, ["ticker"])
 
     def _seed_universe_from_config(self) -> None:
@@ -257,9 +269,15 @@ class DataPipeline:
             "ticker", "trade_date", "foreign_net", "trust_net", "dealer_net",
             "margin_balance", "margin_change", "short_balance", "day_trade_ratio", "gov_bank_est_net",
         ]
-        return self.repo.upsert_dataframe("daily_chips", base[cols], ["ticker", "trade_date"])
+        return self.repo.upsert_chips_preserve_existing(base[cols])
 
-    def _sync_finmind_core(self, tickers: list[str], start_date: str, max_tickers: int) -> int:
+    def _sync_finmind_core(
+        self,
+        tickers: list[str],
+        start_date: str,
+        max_tickers: int,
+        force_refresh: bool = False,
+    ) -> int:
         # Prioritize watchlist and mapped sector tickers first
         watchlist = set(self.cfg.universe.watchlist)
         mapped = set(self.cfg.ticker_to_sector().keys())
@@ -267,10 +285,28 @@ class DataPipeline:
             t for t in tickers if t in mapped and t not in watchlist
         ] + [t for t in tickers if t not in mapped and t not in watchlist]
 
-        # Skip tickers that already have recent financials synced
+        # Incrementally prioritize tickers with missing or stale quarterly financials
         existing_fin = self.repo.load_financials()
-        synced_fin_tickers = set(existing_fin["ticker"].unique()) if not existing_fin.empty else set()
-        targets = [t for t in ordered if t not in synced_fin_tickers][:max_tickers]
+        today = date.today()
+        # Most recent statutory filing quarter expected by today
+        if (today.month, today.day) >= (11, 15):
+            expected_q = f"{today.year}Q3"
+        elif (today.month, today.day) >= (8, 15):
+            expected_q = f"{today.year}Q2"
+        elif (today.month, today.day) >= (5, 16):
+            expected_q = f"{today.year}Q1"
+        elif (today.month, today.day) >= (4, 1):
+            expected_q = f"{today.year - 1}Q4"
+        else:
+            expected_q = f"{today.year - 1}Q3"
+
+        if not force_refresh and not existing_fin.empty:
+            max_q_by_ticker = existing_fin.groupby("ticker")["fiscal_quarter"].max().to_dict()
+            up_to_date = {t for t, q in max_q_by_ticker.items() if str(q) >= expected_q}
+        else:
+            up_to_date = set()
+
+        targets = [t for t in ordered if t not in up_to_date][:max_tickers]
         if not targets:
             targets = ordered[: min(15, max_tickers)]
 
@@ -295,7 +331,7 @@ class DataPipeline:
                     )
                     merged["day_trade_ratio"] = None
                     merged["gov_bank_est_net"] = 0.0
-                    self.repo.upsert_dataframe("daily_chips", merged, ["ticker", "trade_date"])
+                    self.repo.upsert_chips_preserve_existing(merged)
                 count += 1
             except FinMindRateLimitError as exc:
                 logger.warning("Stopping FinMind backfill early due to rate limit: %s", exc)

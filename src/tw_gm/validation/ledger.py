@@ -135,7 +135,8 @@ def evaluate_pending_predictions(
             if d0 in bench_map and eval_dt in bench_map and bench_map[d0] > 0:
                 bench_ret = bench_map[eval_dt] / bench_map[d0] - 1.0
             else:
-                bench_ret = 0.0
+                # Skip rather than silently distorting excess_return with benchmark=0.0
+                continue
             excess = act_ret - bench_ret
 
             exp_dir = int(r.expected_direction)

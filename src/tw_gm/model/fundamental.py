@@ -13,9 +13,19 @@ from typing import Dict
 import numpy as np
 import pandas as pd
 
-from tw_gm.backtest.pit_aligner import filter_pit_latest
+from tw_gm.backtest.pit_aligner import filter_pit_latest, subtract_days
 from tw_gm.config import AppConfig
 from tw_gm.model.utils import cross_sectional_zscore, safe_slope
+
+
+def _group_zscore(df: pd.DataFrame, col: str, group_col: str) -> pd.Series:
+    """Standardize within each group (fallback to global if group size < 5)."""
+    global_z = cross_sectional_zscore(df[col])
+    out = global_z.copy()
+    for _, idx in df.groupby(group_col).groups.items():
+        if len(idx) >= 5:
+            out.loc[idx] = cross_sectional_zscore(df.loc[idx, col])
+    return out
 
 
 @dataclass
@@ -86,8 +96,11 @@ def compute_fundamental_gravity(
     betas: Dict[str, float] | None = None,
 ) -> pd.DataFrame:
     """Compute intrinsic fair value range, quality, revenue momentum, and Gravity Score."""
-    # Latest price snapshot on or before as_of_date
-    p_elig = prices_df[prices_df["trade_date"] <= as_of_date].sort_values(["ticker", "trade_date"])
+    # Latest active price snapshot within 10 calendar days of as_of_date (exclude stale/delisted)
+    min_active_date = subtract_days(as_of_date, 10)
+    p_elig = prices_df[
+        (prices_df["trade_date"] <= as_of_date) & (prices_df["trade_date"] >= min_active_date)
+    ].sort_values(["ticker", "trade_date"])
     p_latest = p_elig.groupby("ticker", as_index=False).tail(1).reset_index(drop=True)
     if p_latest.empty:
         return pd.DataFrame()
@@ -129,6 +142,8 @@ def compute_fundamental_gravity(
         if t in rev_groups and not rev_groups[t].empty:
             rg = rev_groups[t].tail(12)
             yoy_s = pd.to_numeric(rg["yoy_pct"], errors="coerce").dropna()
+            # Guard against extreme negative/evaluation-driven YoY spikes (especially financials)
+            yoy_s = yoy_s.clip(-60.0, 80.0) if sector == "financials" else yoy_s.clip(-80.0, 200.0)
             if not yoy_s.empty:
                 rev_yoy_latest = float(yoy_s.iloc[-1])
                 if len(yoy_s) >= 6:
@@ -151,9 +166,8 @@ def compute_fundamental_gravity(
             # Annualize TTM ROE from last 4 quarters if single-quarter ROE stored
             roe_vals = pd.to_numeric(fg_tail["roe"], errors="coerce").dropna()
             if not roe_vals.empty:
-                # If average quarterly ROE is < 0.12, sum 4Q (or scale up to annual)
-                mean_q_roe = float(roe_vals.mean())
-                ttm_roe = float(roe_vals.sum()) if len(roe_vals) == 4 and abs(mean_q_roe) < 0.15 else mean_q_roe * 4.0 if abs(mean_q_roe) < 0.15 else mean_q_roe
+                # Annualize single-quarter ROE smoothly without the 15% cliff discontinuity
+                ttm_roe = float(roe_vals.sum()) if len(roe_vals) == 4 else float(roe_vals.mean() * 4.0)
                 ttm_roe = float(np.clip(ttm_roe, -0.30, 0.55))
 
             gm_slope = safe_slope(pd.to_numeric(fg_tail["gross_margin"], errors="coerce").to_numpy())
@@ -165,9 +179,11 @@ def compute_fundamental_gravity(
             net_m = float(f_row.get("net_margin") or 0.0)
             turn = float(f_row.get("asset_turnover") or 0.0)
             eq_mult = float(f_row.get("equity_multiplier") or 2.0)
-            fcf_ps = float(f_row.get("fcf_per_share") or 0.0)
+            fcf_ps_raw = f_row.get("fcf_per_share")
+            fcf_ps = float(fcf_ps_raw) if (fcf_ps_raw is not None and pd.notna(fcf_ps_raw)) else None
             leverage_penalty = 0.0 if sector == "financials" else max(0.0, eq_mult - 3.5) * 0.05
-            fcf_bonus = 0.03 if fcf_ps > 0 else -0.02
+            # Financials carry deposit/insurance cash-flow distortion -> do not penalize negative FCF
+            fcf_bonus = 0.0 if (sector == "financials" or fcf_ps is None) else (0.03 if fcf_ps > 0 else -0.02)
             dupont_quality = float(net_m * 1.5 + turn * 0.25 + margin_slope * 3.0 + fcf_bonus - leverage_penalty)
 
             # TTM EPS for franchise earnings anchor
@@ -250,9 +266,13 @@ def compute_fundamental_gravity(
     if out.empty:
         return out
 
-    # Cross-sectional Z-score combination for Layer 1 Fundamental Score
-    z_gap = cross_sectional_zscore(out["gravity_gap_raw"])
-    z_qual = cross_sectional_zscore(out["dupont_quality"])
+    # Normalize separately by valuation_method so missing-financial stocks aren't systematically penalized
+    z_gap = _group_zscore(out, "gravity_gap_raw", "valuation_method")
+    z_qual = _group_zscore(out, "dupont_quality", "valuation_method")
+    # Sector-neutralize quality within RIM+DuPont stocks (prevents financials low asset_turnover penalty)
+    rim_mask = out["valuation_method"] == "RIM+DuPont"
+    if rim_mask.sum() >= 10:
+        z_qual.loc[rim_mask] = _group_zscore(out.loc[rim_mask], "dupont_quality", "sector_key")
     z_rev = cross_sectional_zscore(out["rev_yoy_pct"] * 0.5 + out["rev_accel"] * 0.5)
     out["fundamental_score"] = (0.50 * z_gap + 0.30 * z_qual + 0.20 * z_rev).clip(-3.0, 3.0)
     return out

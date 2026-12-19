@@ -17,6 +17,7 @@ import pandas as pd
 
 from tw_gm.config import AppConfig
 from tw_gm.model.fundamental import MacroBaseline
+from tw_gm.model.momentum_field import align_macro_for_taiwan_close
 
 REGIME_LABELS = {
     "hot_money": "熱錢外溢多頭",
@@ -46,7 +47,8 @@ def detect_market_regime(
     force_guard_flag: bool = False,
 ) -> RegimeState:
     """Compute soft regime probabilities and blended model weights as of `as_of_date`."""
-    m_sub = macro_df[macro_df["trade_date"] <= as_of_date].copy() if not macro_df.empty else pd.DataFrame()
+    # Strictly avoid US close look-ahead on Taiwan trade date T
+    m_sub = align_macro_for_taiwan_close(macro_df, as_of_date)
     m_piv = (
         m_sub.pivot_table(index="trade_date", columns="series_id", values="value").sort_index()
         if not m_sub.empty

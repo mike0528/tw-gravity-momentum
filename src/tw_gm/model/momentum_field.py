@@ -17,6 +17,42 @@ import pandas as pd
 from tw_gm.config import AppConfig
 from tw_gm.model.utils import cross_sectional_zscore, rolling_ols_beta
 
+# US/Global series whose session D closes AFTER Taiwan's session D (13:30 TST)
+US_SYMBOLS = frozenset({"^SOX", "^IXIC", "^GSPC", "^VIX", "^TNX", "NVDA", "TSM", "XLF", "CL=F"})
+
+
+def align_macro_for_taiwan_close(macro_df: pd.DataFrame, as_of_date: str) -> pd.DataFrame:
+    """Ensure US market observations are strictly observable before TWSE close on `as_of_date`."""
+    if macro_df is None or macro_df.empty:
+        return pd.DataFrame(columns=["series_id", "trade_date", "value"])
+    is_us = macro_df["series_id"].isin(US_SYMBOLS)
+    us_part = macro_df[is_us & (macro_df["trade_date"] < as_of_date)]
+    tw_part = macro_df[(~is_us) & (macro_df["trade_date"] <= as_of_date)]
+    return pd.concat([us_part, tw_part], ignore_index=True)
+
+
+def shift_us_returns_to_tw_calendar(
+    tw_dates: pd.Index,
+    m_pivot: pd.DataFrame,
+) -> pd.DataFrame:
+    """Map each TW date T to the latest US close strictly BEFORE T."""
+    if m_pivot.empty:
+        return pd.DataFrame(index=tw_dates)
+    out = pd.DataFrame(index=tw_dates)
+    tw_ts = pd.to_datetime(tw_dates)
+    for col in m_pivot.columns:
+        s = m_pivot[col].dropna()
+        if s.empty:
+            continue
+        s_idx = pd.to_datetime(s.index)
+        if col in US_SYMBOLS:
+            shifted_s = pd.Series(s.to_numpy(), index=s_idx + pd.Timedelta(days=1)).sort_index()
+            mapped = shifted_s.reindex(tw_ts, method="ffill")
+        else:
+            mapped = pd.Series(s.to_numpy(), index=s_idx).sort_index().reindex(tw_ts, method="ffill")
+        out[col] = mapped.to_numpy()
+    return out
+
 
 @dataclass
 class SectorFieldSnapshot:
@@ -47,14 +83,15 @@ def compute_momentum_transfer_field(
     v_pivot = p_sub.pivot_table(index="trade_date", columns="ticker", values="turnover_twd").sort_index()
     ret_pivot = p_pivot.pct_change(fill_method=None)
 
-    # Macro returns up to as_of_date
-    m_sub = macro_df[macro_df["trade_date"] <= as_of_date].copy() if not macro_df.empty else pd.DataFrame()
+    # Macro series strictly observable BEFORE Taiwan close on as_of_date (no US look-ahead)
+    m_sub = align_macro_for_taiwan_close(macro_df, as_of_date)
     m_pivot = (
         m_sub.pivot_table(index="trade_date", columns="series_id", values="value").sort_index()
         if not m_sub.empty
         else pd.DataFrame()
     )
-    m_ret = m_pivot.pct_change(fill_method=None) if not m_pivot.empty else pd.DataFrame()
+    m_aligned = shift_us_returns_to_tw_calendar(p_pivot.index, m_pivot) if not m_pivot.empty else pd.DataFrame()
+    m_ret = m_aligned.pct_change(fill_method=None) if not m_aligned.empty else pd.DataFrame()
 
     # 1. Market-wide external state (SOX, NVDA, FX, TSM ADR premium, TAIEX drawdown)
     sox_5d = _trailing_return(m_pivot, "^SOX", 5)
@@ -134,9 +171,9 @@ def compute_momentum_transfer_field(
         # Retail overheat penalty (high margin growth outpacing price OR extreme day-trading)
         overheat_raw = max(0.0, margin_crowding) + max(0.0, (day_trade_pct - cfg.model.retail_overheat_daytrade_pct) / 20.0)
 
-        # Taiwan 10% limit-up/down lock friction check (last day move >= 9.3%)
+        # Limit-up lock friction check (avoid chasing locked limit-up); don't blindly add knife-catching bonus on limit-down
         last_1d = float(s_ret.iloc[-1]) if not s_ret.empty else 0.0
-        limit_friction = -0.3 if last_1d >= 0.093 else (0.15 if last_1d <= -0.093 else 0.0)
+        limit_friction = -0.30 if last_1d >= 0.093 else 0.0
 
         # State-fund guard affinity score
         guard_affinity = sec_spec.state_guard_affinity if sec_spec else 0.3
@@ -165,6 +202,8 @@ def compute_momentum_transfer_field(
                 "dealer_flow_5d": dealer_flow,
                 "inst_accel": inst_accel,
                 "local_absorption": local_absorption,
+                "margin_crowding": margin_crowding,
+                "day_trade_ratio": day_trade_pct,
                 "retail_overheat_raw": overheat_raw,
                 "limit_friction": limit_friction,
                 "guard_support_raw": guard_support_raw,
@@ -193,13 +232,18 @@ def compute_momentum_transfer_field(
     z_inst = cross_sectional_zscore(df["foreign_flow_5d"] * 0.45 + df["trust_flow_5d"] * 0.45 + df["inst_accel"] * 0.35 + df["local_absorption"] * 0.25)
     z_flux = cross_sectional_zscore(df["sector_transfer_flux"])
     z_trend = cross_sectional_zscore(df["ret_20d"] * 0.6 + df["ret_5d"] * 0.4)
-    z_overheat = cross_sectional_zscore(df["retail_overheat_raw"]).clip(lower=0.0)
     z_guard = cross_sectional_zscore(df["guard_support_raw"])
+
+    # Absolute threshold-based retail overheat penalty (never amplify tiny noise via blind Z-score)
+    margin_pen = np.maximum(0.0, df["margin_crowding"] - cfg.model.retail_overheat_margin_z) * 0.25
+    dt_val = df["day_trade_ratio"].fillna(0.0)
+    dt_pen = np.maximum(0.0, (dt_val - cfg.model.retail_overheat_daytrade_pct) / 20.0) * 0.35
 
     df["us_fx_score"] = z_ext
     df["chip_flow_score"] = z_inst
     df["sector_flux_score"] = z_flux
-    df["retail_penalty"] = -0.30 * z_overheat + df["limit_friction"]
+    df["trend_score"] = z_trend
+    df["retail_penalty"] = (-(margin_pen + dt_pen)).clip(lower=-1.2) + df["limit_friction"]
     df["policy_guard_score"] = z_guard
 
     df["momentum_score"] = (
@@ -313,9 +357,11 @@ def _aggregate_chip_features(
         inst20 = float(g["foreign_net"].sum() + g["trust_net"].sum()) / (avg_vol * max(len(g), 1))
         inst_accel = inst5 - inst20
 
-        # Margin crowding: 5D margin increase relative to volume
-        m_chg_5 = float(g5["margin_change"].fillna(0.0).sum()) / (avg_vol * max(len(g5), 1))
-        dt_ratio = float(g5["day_trade_ratio"].dropna().mean()) if not g5["day_trade_ratio"].dropna().empty else 0.0
+        # Margin crowding: MI_MARGN & FinMind margin_change are in LOTS (張 = 1,000 shares) -> convert to shares
+        margin_chg_shares = float(g5["margin_change"].fillna(0.0).sum()) * 1000.0
+        m_chg_5 = margin_chg_shares / (avg_vol * max(len(g5), 1))
+        dt_series = g5["day_trade_ratio"].dropna()
+        dt_ratio = float(dt_series.mean()) if not dt_series.empty else 0.0
 
         out[str(ticker)] = {
             "foreign_flow_5d": float(np.clip(f5 * 10.0, -3.0, 3.0)),
@@ -378,6 +424,7 @@ def _compute_sector_momentum_transfer(
             pair = pd.concat([sec_ret_df[src].shift(1), sec_ret_df[dst]], axis=1).dropna()
             if len(pair) >= 15:
                 corr = float(pair.iloc[:, 0].corr(pair.iloc[:, 1]))
+                corr = 0.0 if np.isnan(corr) else corr
                 # Rotation tendency: negative lag-corr or strong structural co-movement
                 w_mat.loc[src, dst] = float(np.clip(abs(corr), 0.05, 0.8))
             else:
