@@ -1,0 +1,2014 @@
+{
+  "frozen_at": "2026-12-21T19:36:00+08:00",
+  "pool_version": "v4-round1-frozen",
+  "pool_sha256": "33009372779ebd426d5a11a6a1a4c7ffab1de9bc559a03a99cff00a090bf26c8",
+  "counts": {
+    "primary_twse_nonfin": 175,
+    "primary_twse_fin": 14,
+    "observation_tpex": 61
+  },
+  "total_recorded": 250,
+  "note": "Formal round-1 pool: 189 TWSE (175 non-financial + 14 financial); 61 TPEx observation. Suspended/delisted shares are retained without replacement.",
+  "stocks": [
+    {
+      "ticker": "3324",
+      "name": "雙鴻",
+      "market": "TPEx",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3260",
+      "name": "威剛",
+      "market": "TPEx",
+      "sector_key": "memory_storage",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5289",
+      "name": "宜鼎",
+      "market": "TPEx",
+      "sector_key": "memory_storage",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5351",
+      "name": "鈺創",
+      "market": "TPEx",
+      "sector_key": "memory_storage",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8299",
+      "name": "群聯",
+      "market": "TPEx",
+      "sector_key": "memory_storage",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1815",
+      "name": "富喬",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2221",
+      "name": "大甲",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3081",
+      "name": "聯亞",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3131",
+      "name": "弘塑",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3147",
+      "name": "大綜",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3163",
+      "name": "波若威",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3211",
+      "name": "順達",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3234",
+      "name": "光環",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3264",
+      "name": "欣銓",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3293",
+      "name": "鈊象",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3363",
+      "name": "上詮",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3374",
+      "name": "精材",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3441",
+      "name": "聯一光",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3491",
+      "name": "昇達科",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4533",
+      "name": "協易機",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4979",
+      "name": "華星光",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4991",
+      "name": "環宇-KY",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5314",
+      "name": "世紀*",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5475",
+      "name": "德宏",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5483",
+      "name": "中美晶",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6121",
+      "name": "新普",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6147",
+      "name": "頎邦",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6148",
+      "name": "驊宏資",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6150",
+      "name": "撼訊",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6173",
+      "name": "信昌電",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6182",
+      "name": "合晶",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6187",
+      "name": "萬潤",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6199",
+      "name": "天品",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6221",
+      "name": "晉泰",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6223",
+      "name": "旺矽",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6231",
+      "name": "系微",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6245",
+      "name": "立端",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6263",
+      "name": "普萊德",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6274",
+      "name": "台燿",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6510",
+      "name": "精測",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6538",
+      "name": "倉和",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6690",
+      "name": "安碁資訊",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6697",
+      "name": "東捷資訊",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6811",
+      "name": "宏碁資訊",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6925",
+      "name": "意藍",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "7714",
+      "name": "創泓科技",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "7734",
+      "name": "印能科技",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "7767",
+      "name": "仁大資訊",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "7856",
+      "name": "漢測",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8050",
+      "name": "廣積",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8069",
+      "name": "元太",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8099",
+      "name": "大世科",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8234",
+      "name": "新漢",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8358",
+      "name": "金居",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8932",
+      "name": "智通*",
+      "market": "TPEx",
+      "sector_key": "other",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3105",
+      "name": "穩懋",
+      "market": "TPEx",
+      "sector_key": "semiconductor",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3529",
+      "name": "力旺",
+      "market": "TPEx",
+      "sector_key": "semiconductor",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5274",
+      "name": "信驊",
+      "market": "TPEx",
+      "sector_key": "semiconductor",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5347",
+      "name": "世界",
+      "market": "TPEx",
+      "sector_key": "semiconductor",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6488",
+      "name": "環球晶",
+      "market": "TPEx",
+      "sector_key": "semiconductor",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5904",
+      "name": "寶雅*",
+      "market": "TPEx",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "observation_tpex",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2301",
+      "name": "光寶科",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2308",
+      "name": "台達電",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 1
+    },
+    {
+      "ticker": "2317",
+      "name": "鴻海",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 1
+    },
+    {
+      "ticker": "2327",
+      "name": "國巨*",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2345",
+      "name": "智邦",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2356",
+      "name": "英業達",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2357",
+      "name": "華碩",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2368",
+      "name": "金像電",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2376",
+      "name": "技嘉",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2377",
+      "name": "微星",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2382",
+      "name": "廣達",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 1
+    },
+    {
+      "ticker": "2383",
+      "name": "台光電",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2395",
+      "name": "研華",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3017",
+      "name": "奇鋐",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3231",
+      "name": "緯創",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3653",
+      "name": "健策",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4938",
+      "name": "和碩",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6239",
+      "name": "力成",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6669",
+      "name": "緯穎",
+      "market": "TWSE",
+      "sector_key": "ai_server_hardware",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2801",
+      "name": "彰銀",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2880",
+      "name": "華南金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2881",
+      "name": "富邦金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 1
+    },
+    {
+      "ticker": "2882",
+      "name": "國泰金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 1
+    },
+    {
+      "ticker": "2883",
+      "name": "凱基金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2884",
+      "name": "玉山金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2885",
+      "name": "元大金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2886",
+      "name": "兆豐金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2887",
+      "name": "台新新光金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2890",
+      "name": "永豐金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2891",
+      "name": "中信金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2892",
+      "name": "第一金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5876",
+      "name": "上海商銀",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5880",
+      "name": "合庫金",
+      "market": "TWSE",
+      "sector_key": "financials",
+      "pool_tier": "primary_twse_fin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1503",
+      "name": "士電",
+      "market": "TWSE",
+      "sector_key": "heavy_electric_green",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1504",
+      "name": "東元",
+      "market": "TWSE",
+      "sector_key": "heavy_electric_green",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1513",
+      "name": "中興電",
+      "market": "TWSE",
+      "sector_key": "heavy_electric_green",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1519",
+      "name": "華城",
+      "market": "TWSE",
+      "sector_key": "heavy_electric_green",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 1
+    },
+    {
+      "ticker": "1605",
+      "name": "華新",
+      "market": "TWSE",
+      "sector_key": "heavy_electric_green",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1609",
+      "name": "大亞",
+      "market": "TWSE",
+      "sector_key": "heavy_electric_green",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3708",
+      "name": "上緯投控",
+      "market": "TWSE",
+      "sector_key": "heavy_electric_green",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "9958",
+      "name": "世紀鋼",
+      "market": "TWSE",
+      "sector_key": "heavy_electric_green",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2337",
+      "name": "旺宏",
+      "market": "TWSE",
+      "sector_key": "memory_storage",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2344",
+      "name": "華邦電",
+      "market": "TWSE",
+      "sector_key": "memory_storage",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2408",
+      "name": "南亞科",
+      "market": "TWSE",
+      "sector_key": "memory_storage",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2451",
+      "name": "創見",
+      "market": "TWSE",
+      "sector_key": "memory_storage",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3006",
+      "name": "晶豪科",
+      "market": "TWSE",
+      "sector_key": "memory_storage",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4967",
+      "name": "十銓",
+      "market": "TWSE",
+      "sector_key": "memory_storage",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1402",
+      "name": "遠東新",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1477",
+      "name": "聚陽",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1560",
+      "name": "中砂",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1590",
+      "name": "亞德客-KY",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1802",
+      "name": "台玻",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2027",
+      "name": "大成鋼",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2049",
+      "name": "上銀",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2059",
+      "name": "川湖",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2105",
+      "name": "正新",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2313",
+      "name": "華通",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2324",
+      "name": "仁寶",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2347",
+      "name": "聯強",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2355",
+      "name": "敬鵬",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2359",
+      "name": "所羅門",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2360",
+      "name": "致茂",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2374",
+      "name": "佳能",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2404",
+      "name": "漢唐",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2409",
+      "name": "友達",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2455",
+      "name": "全新",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2464",
+      "name": "盟立",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2465",
+      "name": "麗臺",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2466",
+      "name": "冠西電",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2467",
+      "name": "志聖",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2468",
+      "name": "華經",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2471",
+      "name": "資通",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2474",
+      "name": "可成",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2492",
+      "name": "華新科",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2542",
+      "name": "興富發",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2548",
+      "name": "華固",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2851",
+      "name": "中再保",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3005",
+      "name": "神基",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3019",
+      "name": "亞光",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3022",
+      "name": "威強電",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3023",
+      "name": "信邦",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3026",
+      "name": "禾伸堂",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3029",
+      "name": "零壹",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3035",
+      "name": "智原",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3036",
+      "name": "文曄",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3044",
+      "name": "健鼎",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3149",
+      "name": "正達",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3167",
+      "name": "大量",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3189",
+      "name": "景碩",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3406",
+      "name": "玉晶光",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3450",
+      "name": "聯鈞",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3481",
+      "name": "群創",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3532",
+      "name": "台勝科",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3533",
+      "name": "嘉澤",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3563",
+      "name": "牧德",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3596",
+      "name": "智易",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3605",
+      "name": "宏致",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3665",
+      "name": "貿聯-KY",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3701",
+      "name": "大眾控",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3702",
+      "name": "大聯大",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3704",
+      "name": "合勤控",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3706",
+      "name": "神達",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3715",
+      "name": "定穎投控",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4540",
+      "name": "全球傳動",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4571",
+      "name": "鈞興-KY",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4576",
+      "name": "大銀微系統",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4583",
+      "name": "台灣精銳",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4916",
+      "name": "事欣科",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4919",
+      "name": "新唐",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4958",
+      "name": "臻鼎-KY",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4977",
+      "name": "眾達-KY",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5269",
+      "name": "祥碩",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5388",
+      "name": "中磊",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "5871",
+      "name": "中租-KY",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6139",
+      "name": "亞翔",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6166",
+      "name": "凌華",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6213",
+      "name": "聯茂",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6257",
+      "name": "矽格",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6271",
+      "name": "同欣電",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6278",
+      "name": "台表科",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6285",
+      "name": "啟碁",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6414",
+      "name": "樺漢",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6416",
+      "name": "瑞祺電通",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6442",
+      "name": "光聖",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6451",
+      "name": "訊芯-KY",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6515",
+      "name": "穎崴",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6526",
+      "name": "達發",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6531",
+      "name": "愛普*",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6533",
+      "name": "晶心科",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6614",
+      "name": "資拓宏宇",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6672",
+      "name": "騰輝電子-KY",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6805",
+      "name": "富世達",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6834",
+      "name": "天二科技",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6919",
+      "name": "康霈*",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6949",
+      "name": "沛爾*-創",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "7610",
+      "name": "聯友金屬-創",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "7750",
+      "name": "新代",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "7765",
+      "name": "中華資安",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "7769",
+      "name": "鴻勁",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "7799",
+      "name": "禾榮科",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "7861",
+      "name": "貝爾威勒",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8021",
+      "name": "尖點",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8033",
+      "name": "雷虎",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8039",
+      "name": "台虹",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8046",
+      "name": "南電",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8150",
+      "name": "南茂",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8926",
+      "name": "台汽電",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8996",
+      "name": "高力",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "9933",
+      "name": "中鼎",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "9939",
+      "name": "宏全",
+      "market": "TWSE",
+      "sector_key": "other",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2303",
+      "name": "聯電",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2330",
+      "name": "台積電",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 1
+    },
+    {
+      "ticker": "2379",
+      "name": "瑞昱",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2449",
+      "name": "京元電子",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2454",
+      "name": "聯發科",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 1
+    },
+    {
+      "ticker": "3008",
+      "name": "大立光",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3034",
+      "name": "聯詠",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3037",
+      "name": "欣興",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3443",
+      "name": "創意",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3661",
+      "name": "世芯-KY",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3711",
+      "name": "日月光投控",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6415",
+      "name": "矽力*-KY",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6770",
+      "name": "力積電",
+      "market": "TWSE",
+      "sector_key": "semiconductor",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1101",
+      "name": "台泥",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1102",
+      "name": "亞泥",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1301",
+      "name": "台塑",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1303",
+      "name": "南亞",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1326",
+      "name": "台化",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2002",
+      "name": "中鋼",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2603",
+      "name": "長榮",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 1
+    },
+    {
+      "ticker": "2606",
+      "name": "裕民",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2609",
+      "name": "陽明",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2610",
+      "name": "華航",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2615",
+      "name": "萬海",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2618",
+      "name": "長榮航",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6505",
+      "name": "台塑化",
+      "market": "TWSE",
+      "sector_key": "shipping_cyclical",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1216",
+      "name": "統一",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1476",
+      "name": "儒鴻",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "1795",
+      "name": "美時",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2207",
+      "name": "和泰車",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "2412",
+      "name": "中華電",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 1
+    },
+    {
+      "ticker": "2912",
+      "name": "統一超",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "3045",
+      "name": "台灣大",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "4904",
+      "name": "遠傳",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6446",
+      "name": "藥華藥",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "6472",
+      "name": "保瑞",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "8454",
+      "name": "富邦媒",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "9904",
+      "name": "寶成",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    },
+    {
+      "ticker": "9910",
+      "name": "豐泰",
+      "market": "TWSE",
+      "sector_key": "telecom_domestic_bio",
+      "pool_tier": "primary_twse_nonfin",
+      "is_watchlist": 0
+    }
+  ]
+}
