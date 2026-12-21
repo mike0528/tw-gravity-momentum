@@ -38,11 +38,19 @@ class UsMacroClient:
         self.fallback = fallback
         self.session = build_session(timeout_sec=timeout_sec)
 
-    def fetch_yfinance_macro(self, start_date: str, end_date: str | None = None) -> pd.DataFrame:
+    def fetch_yfinance_macro(
+        self,
+        start_date: str,
+        end_date: str | None = None,
+        symbols: list[str] | None = None,
+    ) -> pd.DataFrame:
         """Download daily close series for US indices, FX, and TAIEX/0050."""
+        target_symbols = list(symbols) if symbols else list(US_MACRO_SYMBOLS)
+        if not target_symbols:
+            return pd.DataFrame(columns=["series_id", "trade_date", "value"])
         end_dt = end_date or (date.today() + timedelta(days=1)).isoformat()
         raw = yf.download(
-            tickers=US_MACRO_SYMBOLS,
+            tickers=target_symbols,
             start=start_date,
             end=end_dt,
             progress=False,
@@ -54,7 +62,8 @@ class UsMacroClient:
 
         close = raw["Close"] if "Close" in raw else raw
         if isinstance(close, pd.Series):
-            close = close.to_frame()
+            sym_name = target_symbols[0] if len(target_symbols) == 1 else str(close.name or "UNKNOWN")
+            close = close.to_frame(name=sym_name)
 
         records: list[dict[str, object]] = []
         for col in close.columns:
@@ -123,14 +132,15 @@ class UsMacroClient:
         return pd.DataFrame(all_rows)
 
     def fetch_taiwan_macro_snapshot(self, as_of_date: str | None = None) -> pd.DataFrame:
-        """Fetch/fallback Taiwan NDC business indicator and M1B/M2 YoY."""
-        dt = as_of_date or date.today().isoformat()
-        ndc_score = self.fallback.tw_ndc_score
-        m1b_yoy = self.fallback.tw_m1b_yoy
-        m2_yoy = self.fallback.tw_m2_yoy
-        policy_rate = self.fallback.tw_policy_rate
+        """Fetch live Taiwan NDC business indicator only when verified from official source.
 
-        # Attempt NDC OpenData CSV if reachable; degrade cleanly to configured baseline
+        Never writes hardcoded fallback defaults (M1B/M2/policy_rate/NDC) into macro_series
+        as if they were actual observations.
+        """
+        dt = as_of_date or date.today().isoformat()
+        rows: list[dict[str, object]] = []
+
+        # Attempt NDC OpenData CSV if reachable; skip cleanly when unavailable
         try:
             url = "https://ws.ndc.gov.tw/Download.ashx?u=LzAwMS9hZG1pbmlzdHJhdG9yLzEwL3JlbGZpbGUvNTc4MS82MzkyL2JmN2I0ZDAwLWI3YjctNGJjYi04MmE2LTBhMzU3YjNlM2Y0Zi5jc3Y=&n=5pmv5rCj5oyH5qiZ5YiG5pW4LnRtcA=="
             resp = self.session.get(url, timeout=8)
@@ -140,24 +150,21 @@ class UsMacroClient:
                     last_parts = lines[-1].split(",")
                     val = float(last_parts[-1])
                     if 9 <= val <= 45:
-                        ndc_score = val
-        except Exception:
-            pass
+                        rows.append({"series_id": "TW_NDC_SCORE", "trade_date": dt, "value": float(val)})
+        except Exception as exc:
+            logger.warning("NDC live macro fetch unavailable (not writing fallback defaults): %s", exc)
 
-        rows = [
-            {"series_id": "TW_NDC_SCORE", "trade_date": dt, "value": float(ndc_score)},
-            {"series_id": "TW_M1B_YOY", "trade_date": dt, "value": float(m1b_yoy)},
-            {"series_id": "TW_M2_YOY", "trade_date": dt, "value": float(m2_yoy)},
-            {"series_id": "TW_POLICY_RATE", "trade_date": dt, "value": float(policy_rate)},
-        ]
-        return pd.DataFrame(rows)
+        if not rows:
+            logger.info("No live Taiwan macro snapshot fetched; fallback values remain config-only and flagged.")
+        return pd.DataFrame(rows, columns=["series_id", "trade_date", "value"])
 
     @staticmethod
-    def load_taiwan_macro_history(csv_path: str | None = None) -> pd.DataFrame:
-        """Load editable monthly Taiwan macro history CSV (NDC score, M1B/M2 YoY, policy rate)."""
+    def load_taiwan_macro_history(csv_path: str | None = None, max_date: str | None = None) -> pd.DataFrame:
+        """Load editable monthly Taiwan macro history CSV, excluding future dates (> max_date)."""
         from pathlib import Path
         from tw_gm.config import PROJECT_ROOT
 
+        cutoff = max_date or date.today().isoformat()
         p = Path(csv_path) if csv_path else (PROJECT_ROOT / "config" / "tw_macro_history.csv")
         if not p.is_file():
             return pd.DataFrame(columns=["series_id", "trade_date", "value"])
@@ -173,6 +180,8 @@ class UsMacroClient:
         rows: list[dict[str, object]] = []
         for r in df.itertuples(index=False):
             dt = str(r.trade_date).strip()
+            if dt > cutoff:
+                continue
             for col, sid in mapping.items():
                 val = getattr(r, col, None)
                 if val is not None and pd.notna(val):

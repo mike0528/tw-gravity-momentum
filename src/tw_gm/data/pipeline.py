@@ -81,27 +81,50 @@ class DataPipeline:
         core_tickers = univ["ticker"].tolist()
         stats["core_pool_size"] = len(core_tickers)
 
-        # 2. US & Macro series (check ^SOX coverage separately from TW macro fallback rows)
-        sox_hist = self.repo.load_macro(series_ids=["^SOX"])
-        if sox_hist.empty or len(sox_hist) < 60:
-            macro_start = start_hist
-        else:
-            macro_start = (
-                date.fromisoformat(str(sox_hist["trade_date"].max())) - timedelta(days=7)
-            ).isoformat()
-        try:
-            us_df = self.macro.fetch_yfinance_macro(start_date=macro_start)
-            stats["macro_rows"] = self.repo.upsert_dataframe("macro_series", us_df, ["series_id", "trade_date"])
-        except Exception as exc:
-            logger.warning("US macro sync failed: %s", exc)
-            stats["macro_rows"] = 0
+        # 2. US & Macro series (check each symbol individually so new symbols like MU get full backfill)
+        from tw_gm.data.us_macro import US_MACRO_SYMBOLS
 
-        tw_hist = self.macro.load_taiwan_macro_history()
+        existing_macro = self.repo.load_macro(series_ids=US_MACRO_SYMBOLS)
+        counts_by_sym = (
+            existing_macro.groupby("series_id")["trade_date"].count().to_dict()
+            if not existing_macro.empty
+            else {}
+        )
+        max_by_sym = (
+            existing_macro.groupby("series_id")["trade_date"].max().to_dict()
+            if not existing_macro.empty
+            else {}
+        )
+        need_backfill = [s for s in US_MACRO_SYMBOLS if full_refresh or counts_by_sym.get(s, 0) < 60]
+        need_inc = [s for s in US_MACRO_SYMBOLS if s not in need_backfill]
+
+        total_macro_rows = 0
+        if need_backfill:
+            try:
+                bf_df = self.macro.fetch_yfinance_macro(start_date=start_hist, symbols=need_backfill)
+                total_macro_rows += self.repo.upsert_dataframe("macro_series", bf_df, ["series_id", "trade_date"])
+                logger.info("Backfilled %d rows for symbols: %s", len(bf_df), need_backfill)
+            except Exception as exc:
+                logger.warning("US macro backfill failed for %s: %s", need_backfill, exc)
+
+        if need_inc:
+            inc_start = (
+                date.fromisoformat(min(str(max_by_sym[s]) for s in need_inc)) - timedelta(days=7)
+            ).isoformat()
+            try:
+                inc_df = self.macro.fetch_yfinance_macro(start_date=inc_start, symbols=need_inc)
+                total_macro_rows += self.repo.upsert_dataframe("macro_series", inc_df, ["series_id", "trade_date"])
+            except Exception as exc:
+                logger.warning("US macro incremental sync failed: %s", exc)
+        stats["macro_rows"] = total_macro_rows
+
+        tw_hist = self.macro.load_taiwan_macro_history(max_date=date.today().isoformat())
         if not tw_hist.empty:
             self.repo.upsert_dataframe("macro_series", tw_hist, ["series_id", "trade_date"])
 
         tw_macro = self.macro.fetch_taiwan_macro_snapshot()
-        self.repo.upsert_dataframe("macro_series", tw_macro, ["series_id", "trade_date"])
+        if not tw_macro.empty:
+            self.repo.upsert_dataframe("macro_series", tw_macro, ["series_id", "trade_date"])
 
         # 3. Historical daily OHLCV backfill via yfinance (fast batch)
         latest_price_dt = self.repo.get_latest_date("daily_prices")

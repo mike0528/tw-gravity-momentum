@@ -72,6 +72,43 @@ class MarketRepository:
         sql = SCHEMA_PATH.read_text(encoding="utf-8")
         with self.connect() as conn:
             conn.executescript(sql)
+            # Mark existing legacy prediction_ledger rows explicitly (non-forward evidence)
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(prediction_ledger)").fetchall()}
+            if cols and "model_version" not in cols:
+                conn.execute("ALTER TABLE prediction_ledger ADD COLUMN model_version TEXT NOT NULL DEFAULT 'legacy';")
+            if cols and "is_forward_evidence" not in cols:
+                conn.execute("ALTER TABLE prediction_ledger ADD COLUMN is_forward_evidence INTEGER NOT NULL DEFAULT 0;")
+
+    def load_forward_ledger(
+        self,
+        as_of_date: str | None = None,
+        model_version: str | None = None,
+        data_version: str | None = None,
+        horizon_days: int | None = None,
+    ) -> pd.DataFrame:
+        clauses: list[str] = []
+        params: list[object] = []
+        if as_of_date:
+            clauses.append("as_of_date = ?")
+            params.append(as_of_date)
+        if model_version:
+            clauses.append("model_version = ?")
+            params.append(model_version)
+        if data_version:
+            clauses.append("data_version = ?")
+            params.append(data_version)
+        if horizon_days is not None:
+            clauses.append("horizon_days = ?")
+            params.append(int(horizon_days))
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"SELECT * FROM forward_ledger {where} ORDER BY rowid ASC"
+        with self.connect() as conn:
+            return pd.read_sql_query(sql, conn, params=params)
+
+    def load_forward_outcomes(self) -> pd.DataFrame:
+        sql = "SELECT * FROM forward_ledger_outcomes ORDER BY rowid ASC"
+        with self.connect() as conn:
+            return pd.read_sql_query(sql, conn)
 
     def upsert_dataframe(
         self,

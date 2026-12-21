@@ -34,6 +34,11 @@ class EngineOutput:
     sector_snapshot: SectorFieldSnapshot
     rankings: pd.DataFrame
     scenario: ScenarioOverrides = field(default_factory=ScenarioOverrides)
+    us_as_of_date: str | None = None
+    tw_data_cutoff: str | None = None
+    us_data_cutoff: str | None = None
+    macro_data_cutoff: str | None = None
+    missing_flags: list[str] = field(default_factory=list)
 
 
 class GravityMomentumEngine:
@@ -52,8 +57,10 @@ class GravityMomentumEngine:
         macro_df: pd.DataFrame,
         as_of_date: str,
         scenario: ScenarioOverrides | None = None,
+        us_as_of_date: str | None = None,
     ) -> EngineOutput:
         scen = scenario or ScenarioOverrides()
+        eff_us_cutoff = us_as_of_date or as_of_date
 
         # Estimate market betas vs ^TWII for cost-of-equity r_e
         betas = self._compute_twii_betas(prices_df, macro_df, as_of_date)
@@ -87,6 +94,7 @@ class GravityMomentumEngine:
             fundamental_df=fund_df,
             as_of_date=as_of_date,
             cfg=self.cfg,
+            us_as_of_date=eff_us_cutoff,
         )
 
         # Layer 3: Regime Detection & Dynamic Coupling
@@ -97,7 +105,33 @@ class GravityMomentumEngine:
             as_of_date=as_of_date,
             cfg=self.cfg,
             force_guard_flag=scen.force_state_guard,
+            us_as_of_date=eff_us_cutoff,
         )
+
+        # Compute exact data cutoffs & missing-data flags for auditability
+        from tw_gm.model.momentum_field import US_SYMBOLS, align_macro_for_taiwan_close
+
+        tw_cutoff = str(p_latest["trade_date"].max()) if not p_latest.empty else None
+        m_aligned_obs = align_macro_for_taiwan_close(macro_df, as_of_date, us_as_of_date=eff_us_cutoff)
+        us_obs = m_aligned_obs[m_aligned_obs["series_id"].isin(US_SYMBOLS)] if not m_aligned_obs.empty else pd.DataFrame()
+        us_cutoff_actual = str(us_obs["trade_date"].max()) if not us_obs.empty else None
+        tw_macro_ids = {"TW_NDC_SCORE", "TW_M1B_YOY", "TW_M2_YOY", "TW_POLICY_RATE"}
+        tw_m_obs = m_aligned_obs[m_aligned_obs["series_id"].isin(tw_macro_ids)] if not m_aligned_obs.empty else pd.DataFrame()
+        macro_cutoff_actual = str(tw_m_obs["trade_date"].max()) if not tw_m_obs.empty else None
+
+        missing_flags: list[str] = []
+        if chips_df.empty or chips_df[chips_df["trade_date"] <= as_of_date]["day_trade_ratio"].notna().sum() == 0:
+            missing_flags.append("day_trade_ratio_missing")
+        if chips_df.empty or (chips_df[chips_df["trade_date"] <= as_of_date]["gov_bank_est_net"].fillna(0.0) != 0).sum() == 0:
+            missing_flags.append("gov_bank_net_missing")
+        if tw_m_obs.empty:
+            missing_flags.append("tw_macro_fallback_used")
+        if not us_obs.empty:
+            mu_cnt = int((us_obs["series_id"] == "MU").sum())
+            if mu_cnt < 60:
+                missing_flags.append("mu_history_short")
+        else:
+            missing_flags.append("us_macro_missing")
 
         if fund_df.empty or mom_df.empty:
             return EngineOutput(
@@ -107,6 +141,11 @@ class GravityMomentumEngine:
                 sector_snapshot=sec_snap,
                 rankings=pd.DataFrame(),
                 scenario=scen,
+                us_as_of_date=eff_us_cutoff,
+                tw_data_cutoff=tw_cutoff,
+                us_data_cutoff=us_cutoff_actual,
+                macro_data_cutoff=macro_cutoff_actual,
+                missing_flags=missing_flags,
             )
 
         # Merge Layer 1 & Layer 2
@@ -187,6 +226,11 @@ class GravityMomentumEngine:
             sector_snapshot=sec_snap,
             rankings=merged,
             scenario=scen,
+            us_as_of_date=eff_us_cutoff,
+            tw_data_cutoff=tw_cutoff,
+            us_data_cutoff=us_cutoff_actual,
+            macro_data_cutoff=macro_cutoff_actual,
+            missing_flags=missing_flags,
         )
 
     def _compute_twii_betas(self, prices_df: pd.DataFrame, macro_df: pd.DataFrame, as_of_date: str) -> Dict[str, float]:

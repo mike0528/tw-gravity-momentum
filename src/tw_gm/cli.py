@@ -14,7 +14,16 @@ from tw_gm.data.pipeline import DataPipeline
 from tw_gm.db.repository import MarketRepository
 from tw_gm.model.engine import GravityMomentumEngine
 from tw_gm.validation.attribution import analyze_live_attribution
-from tw_gm.validation.ledger import evaluate_pending_predictions, record_live_prediction
+from tw_gm.validation.ledger import (
+    DEFAULT_MODEL_VERSION,
+    TAIPEI,
+    evaluate_forward_outcomes,
+    evaluate_pending_predictions,
+    record_forward_prediction,
+    record_live_prediction,
+    record_missed_forward_run,
+    verify_forward_ledger_chain,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -132,6 +141,84 @@ def cmd_backtest() -> None:
     print("\n--- 即時推演帳本現況 ---")
     for line in attr.insights:
         print(f"  * {line}")
+
+
+def cmd_ledger() -> None:
+    """Premarket append-only forward prediction ledger CLI (P1)."""
+    from datetime import datetime
+
+    parser = argparse.ArgumentParser(description="Append-only premarket forward prediction ledger (v2-baseline).")
+    parser.add_argument("--decision-date", type=str, default=None, help="Trading day T (YYYY-MM-DD, default: today TPE).")
+    parser.add_argument("--model-version", type=str, default=DEFAULT_MODEL_VERSION, help="Model version label.")
+    parser.add_argument("--verify", action="store_true", help="Verify SQLite and JSONL hash chains.")
+    parser.add_argument("--missed", type=str, default=None, help="Record a missed trading day with reason.")
+    parser.add_argument("--allow-late", action="store_true", help="Bypass 09:00 Asia/Taipei premarket check (for dry/test runs).")
+    parser.add_argument("--top-n", type=int, default=None, help="Log only top-N stocks (default: full core pool).")
+    args = parser.parse_args()
+
+    cfg = load_config()
+    repo = MarketRepository(cfg.database.resolve_path())
+
+    if args.verify:
+        res = verify_forward_ledger_chain(repo)
+        print("=== Forward Ledger Integrity Check ===")
+        for k, v in res.items():
+            print(f"  {k}: {v}")
+        return
+
+    today_tpe = datetime.now(TAIPEI).date().isoformat()
+    decision_date = args.decision_date or today_tpe
+
+    if args.missed is not None:
+        run_id, head = record_missed_forward_run(
+            repo=repo,
+            decision_date=decision_date,
+            reason=args.missed,
+            model_version=args.model_version,
+        )
+        print(f"Recorded MISSED run: {run_id} | head={head[:16]}...")
+        return
+
+    univ, prices, chips, revs, fins, macro = repo.load_modeling_frames()
+    if prices.empty:
+        print("No price data found in SQLite. Please run `twgm-sync` first.")
+        return
+
+    # Premarket rule: TW data <= T-1 (strictly < decision_date), US data < T (includes morning close!)
+    prior_tw_dates = sorted(d for d in prices["trade_date"].unique() if d < decision_date)
+    if not prior_tw_dates:
+        print(f"No Taiwan trading day strictly before {decision_date}.")
+        return
+    tw_as_of = prior_tw_dates[-1]
+    revs = repo.load_revenues(as_of_date=tw_as_of)
+    fins = repo.load_financials(as_of_date=tw_as_of)
+
+    engine = GravityMomentumEngine(cfg)
+    out = engine.run_snapshot(
+        univ, prices, chips, revs, fins, macro,
+        as_of_date=tw_as_of,
+        us_as_of_date=decision_date,
+    )
+
+    run_id, inserted, head = record_forward_prediction(
+        repo=repo,
+        output=out,
+        decision_date=decision_date,
+        model_version=args.model_version,
+        top_n_to_log=args.top_n,
+        enforce_premarket=not args.allow_late,
+    )
+    eval_cnt = evaluate_forward_outcomes(repo)
+    print(f"=== Forward Ledger Recorded ({args.model_version}) ===")
+    print(f"  decision_date (T):  {decision_date}")
+    print(f"  tw_data_cutoff:     {out.tw_data_cutoff}")
+    print(f"  us_data_cutoff:     {out.us_data_cutoff}")
+    print(f"  macro_data_cutoff:  {out.macro_data_cutoff}")
+    print(f"  missing_flags:      {out.missing_flags}")
+    print(f"  run_id:             {run_id}")
+    print(f"  rows_inserted:      {inserted}")
+    print(f"  outcomes_appended:  {eval_cnt}")
+    print(f"  head_sha256:        {head}")
 
 
 def cmd_ui() -> None:

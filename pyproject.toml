@@ -34,6 +34,7 @@ finmind = [
 [project.scripts]
 twgm-sync = "tw_gm.cli:cmd_sync"
 twgm-run = "tw_gm.cli:cmd_run"
+twgm-ledger = "tw_gm.cli:cmd_ledger"
 twgm-backtest = "tw_gm.cli:cmd_backtest"
 twgm-ui = "tw_gm.cli:cmd_ui"
 

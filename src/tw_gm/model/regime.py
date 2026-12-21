@@ -45,10 +45,11 @@ def detect_market_regime(
     as_of_date: str,
     cfg: AppConfig,
     force_guard_flag: bool = False,
+    us_as_of_date: str | None = None,
 ) -> RegimeState:
     """Compute soft regime probabilities and blended model weights as of `as_of_date`."""
-    # Strictly avoid US close look-ahead on Taiwan trade date T
-    m_sub = align_macro_for_taiwan_close(macro_df, as_of_date)
+    # Respect separate TW (<= as_of_date) and US (< us_as_of_date) cutoffs
+    m_sub = align_macro_for_taiwan_close(macro_df, as_of_date, us_as_of_date=us_as_of_date)
     m_piv = (
         m_sub.pivot_table(index="trade_date", columns="series_id", values="value").sort_index()
         if not m_sub.empty

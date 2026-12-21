@@ -21,12 +21,24 @@ from tw_gm.model.utils import cross_sectional_zscore, rolling_ols_beta
 US_SYMBOLS = frozenset({"^SOX", "^IXIC", "^GSPC", "^VIX", "^TNX", "NVDA", "TSM", "MU", "XLF", "CL=F"})
 
 
-def align_macro_for_taiwan_close(macro_df: pd.DataFrame, as_of_date: str) -> pd.DataFrame:
-    """Ensure US market observations are strictly observable before TWSE close on `as_of_date`."""
+def align_macro_for_taiwan_close(
+    macro_df: pd.DataFrame,
+    as_of_date: str,
+    us_as_of_date: str | None = None,
+) -> pd.DataFrame:
+    """Filter macro data with separate Taiwan and US observability cutoffs.
+
+    - Taiwan/FX/domestic series: trade_date <= as_of_date (TW cutoff, e.g. T-1 in premarket mode)
+    - US market series (closing after TW 13:30 TST): trade_date < us_cutoff
+      where us_cutoff = us_as_of_date if given (e.g. T in premarket mode before 09:00 TST,
+      so the US session that just closed early morning on T IS included),
+      otherwise as_of_date (for same-day EOD backtest mode).
+    """
     if macro_df is None or macro_df.empty:
         return pd.DataFrame(columns=["series_id", "trade_date", "value"])
+    us_cutoff = us_as_of_date or as_of_date
     is_us = macro_df["series_id"].isin(US_SYMBOLS)
-    us_part = macro_df[is_us & (macro_df["trade_date"] < as_of_date)]
+    us_part = macro_df[is_us & (macro_df["trade_date"] < us_cutoff)]
     tw_part = macro_df[(~is_us) & (macro_df["trade_date"] <= as_of_date)]
     return pd.concat([us_part, tw_part], ignore_index=True)
 
@@ -71,6 +83,7 @@ def compute_momentum_transfer_field(
     fundamental_df: pd.DataFrame,
     as_of_date: str,
     cfg: AppConfig,
+    us_as_of_date: str | None = None,
 ) -> Tuple[pd.DataFrame, SectorFieldSnapshot]:
     """Compute stock-level and sector-level momentum transfer scores as of `as_of_date`."""
     ticker_sector = cfg.ticker_to_sector()
@@ -84,8 +97,8 @@ def compute_momentum_transfer_field(
     v_pivot = p_sub.pivot_table(index="trade_date", columns="ticker", values="turnover_twd").sort_index()
     ret_pivot = p_pivot.pct_change(fill_method=None)
 
-    # Macro series strictly observable BEFORE Taiwan close on as_of_date (no US look-ahead)
-    m_sub = align_macro_for_taiwan_close(macro_df, as_of_date)
+    # Macro series with separate TW (<= as_of_date) and US (< us_as_of_date) cutoffs
+    m_sub = align_macro_for_taiwan_close(macro_df, as_of_date, us_as_of_date=us_as_of_date)
     m_pivot = (
         m_sub.pivot_table(index="trade_date", columns="series_id", values="value").sort_index()
         if not m_sub.empty
