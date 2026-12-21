@@ -26,8 +26,15 @@ def test_engine_regime_weights_and_portfolio_caps(app_cfg, synthetic_market_data
 
     rk = out.rankings
     assert not rk.empty
-    # Single-stock weight cap respected
-    assert (rk["recommended_weight"] <= app_cfg.portfolio.max_single_weight + 1e-4).all()
+    # Single-stock weight cap respected (core leaders use max_single_weight_leader in core_satellite mode)
+    core_set = set(app_cfg.portfolio.core_tickers)
+    for r in rk.itertuples(index=False):
+        cap = (
+            app_cfg.portfolio.max_single_weight_leader
+            if (app_cfg.portfolio.mode == "core_satellite" and r.ticker in core_set)
+            else app_cfg.portfolio.max_single_weight
+        )
+        assert r.recommended_weight <= cap + 1e-4
     # Total invested weight <= 1 - cash_pct
     assert rk["recommended_weight"].sum() <= (1.0 - out.regime.recommended_cash_pct) + 1e-3
 

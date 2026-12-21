@@ -96,6 +96,10 @@ class DataPipeline:
             logger.warning("US macro sync failed: %s", exc)
             stats["macro_rows"] = 0
 
+        tw_hist = self.macro.load_taiwan_macro_history()
+        if not tw_hist.empty:
+            self.repo.upsert_dataframe("macro_series", tw_hist, ["series_id", "trade_date"])
+
         tw_macro = self.macro.fetch_taiwan_macro_snapshot()
         self.repo.upsert_dataframe("macro_series", tw_macro, ["series_id", "trade_date"])
 

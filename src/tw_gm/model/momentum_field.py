@@ -18,7 +18,7 @@ from tw_gm.config import AppConfig
 from tw_gm.model.utils import cross_sectional_zscore, rolling_ols_beta
 
 # US/Global series whose session D closes AFTER Taiwan's session D (13:30 TST)
-US_SYMBOLS = frozenset({"^SOX", "^IXIC", "^GSPC", "^VIX", "^TNX", "NVDA", "TSM", "XLF", "CL=F"})
+US_SYMBOLS = frozenset({"^SOX", "^IXIC", "^GSPC", "^VIX", "^TNX", "NVDA", "TSM", "MU", "XLF", "CL=F"})
 
 
 def align_macro_for_taiwan_close(macro_df: pd.DataFrame, as_of_date: str) -> pd.DataFrame:
@@ -46,7 +46,8 @@ def shift_us_returns_to_tw_calendar(
             continue
         s_idx = pd.to_datetime(s.index)
         if col in US_SYMBOLS:
-            shifted_s = pd.Series(s.to_numpy(), index=s_idx + pd.Timedelta(days=1)).sort_index()
+            shifted_idx = pd.DatetimeIndex(s_idx) + pd.DateOffset(days=1)
+            shifted_s = pd.Series(s.to_numpy(), index=shifted_idx).sort_index()
             mapped = shifted_s.reindex(tw_ts, method="ffill")
         else:
             mapped = pd.Series(s.to_numpy(), index=s_idx).sort_index().reindex(tw_ts, method="ffill")
@@ -141,11 +142,16 @@ def compute_momentum_transfer_field(
         # US & FX conditional betas
         b_sox = rolling_ols_beta(s_ret, recent_m_ret["^SOX"]) if "^SOX" in recent_m_ret else 0.0
         b_nvda = rolling_ols_beta(s_ret, recent_m_ret["NVDA"]) if "NVDA" in recent_m_ret else 0.0
+        b_mu = rolling_ols_beta(s_ret, recent_m_ret["MU"]) if "MU" in recent_m_ret else 0.0
         b_ixic = rolling_ols_beta(s_ret, recent_m_ret["^IXIC"]) if "^IXIC" in recent_m_ret else 0.0
         b_fx = rolling_ols_beta(s_ret, recent_m_ret["TWD=X"]) if "TWD=X" in recent_m_ret else 0.0
 
-        # External US + FX impulse projected onto stock i
-        us_pulse = 0.45 * b_sox * sox_5d + 0.30 * b_nvda * nvda_5d + 0.25 * b_ixic * ixic_5d
+        # External US + FX impulse projected onto stock i (respect sector memory anchor MU if declared)
+        mu_5d = _trailing_return(m_pivot, "MU", 5)
+        if sec_spec and "MU" in sec_spec.us_anchors and "MU" in recent_m_ret:
+            us_pulse = 0.40 * b_sox * sox_5d + 0.40 * b_mu * mu_5d + 0.20 * b_nvda * nvda_5d
+        else:
+            us_pulse = 0.45 * b_sox * sox_5d + 0.30 * b_nvda * nvda_5d + 0.25 * b_ixic * ixic_5d
         # TWD appreciation (fx_5d < 0) boosts foreign-sensitive stocks
         fx_spec_sens = sec_spec.fx_sensitivity if sec_spec else 0.1
         fx_pulse = -fx_spec_sens * fx_5d + 0.15 * b_fx * fx_5d

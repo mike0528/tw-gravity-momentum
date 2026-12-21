@@ -56,17 +56,15 @@ def cmd_run() -> None:
 
     cfg = load_config()
     repo = MarketRepository(cfg.database.resolve_path())
-    univ = repo.load_universe(core_only=True)
-    prices = repo.load_prices()
+    univ, prices, chips, revs, fins, macro = repo.load_modeling_frames(as_of_date=args.as_of)
     if prices.empty:
         print("No price data found in SQLite. Please run `twgm-sync` first.")
         return
 
     as_of = args.as_of or str(prices["trade_date"].max())
-    chips = repo.load_chips()
-    revs = repo.load_revenues(as_of_date=as_of)
-    fins = repo.load_financials(as_of_date=as_of)
-    macro = repo.load_macro()
+    if args.as_of is None:
+        revs = repo.load_revenues(as_of_date=as_of)
+        fins = repo.load_financials(as_of_date=as_of)
 
     engine = GravityMomentumEngine(cfg)
     out = engine.run_snapshot(univ, prices, chips, revs, fins, macro, as_of_date=as_of)
@@ -102,15 +100,10 @@ def cmd_backtest() -> None:
 
     cfg = load_config()
     repo = MarketRepository(cfg.database.resolve_path())
-    univ = repo.load_universe(core_only=True)
-    prices = repo.load_prices()
+    univ, prices, chips, revs, fins, macro = repo.load_modeling_frames()
     if prices.empty:
         print("No price data found in SQLite. Please run `twgm-sync` first.")
         return
-    chips = repo.load_chips()
-    revs = repo.load_revenues()
-    fins = repo.load_financials()
-    macro = repo.load_macro()
 
     res = run_walk_forward_backtest(
         cfg=cfg,

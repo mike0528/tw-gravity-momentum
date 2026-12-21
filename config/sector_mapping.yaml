@@ -2,6 +2,7 @@
 sectors:
   semiconductor:
     label: "半導體製造與IC設計"
+    is_cyclical: false
     us_anchors: ["^SOX", "TSM", "NVDA"]
     fx_sensitivity: 0.35             # Positive: TWD appreciation signals foreign inflow
     policy_sensitivity: 0.40         # Geopolitical / tariff / export control exposure
@@ -19,8 +20,6 @@ sectors:
       - "5347"  # 世界
       - "3529"  # 力旺
       - "3008"  # 大立光
-      - "2408"  # 南亞科
-      - "2344"  # 華邦電
       - "2449"  # 京元電子
       - "6770"  # 力積電
       - "3105"  # 穩懋
@@ -28,8 +27,28 @@ sectors:
       - "6488"  # 環球晶
       - "3037"  # 欣興
 
+  memory_storage:
+    label: "記憶體與儲存模組"
+    is_cyclical: true
+    us_anchors: ["^SOX", "MU", "NVDA"]
+    fx_sensitivity: 0.25
+    policy_sensitivity: 0.35
+    state_guard_affinity: 0.40
+    tickers:
+      - "2408"  # 南亞科
+      - "2344"  # 華邦電
+      - "2337"  # 旺宏
+      - "3006"  # 晶豪科
+      - "3260"  # 威剛
+      - "4967"  # 十銓
+      - "5289"  # 宜鼎
+      - "5351"  # 鈺創
+      - "8299"  # 群聯
+      - "2451"  # 創見
+
   ai_server_hardware:
     label: "AI伺服器、散熱與電子零組件"
+    is_cyclical: false
     us_anchors: ["NVDA", "^IXIC", "^SOX"]
     fx_sensitivity: 0.25
     policy_sensitivity: 0.35
@@ -58,6 +77,7 @@ sectors:
 
   financials:
     label: "金融保險與官股金控"
+    is_cyclical: false
     us_anchors: ["^TNX", "XLF", "^GSPC"]
     fx_sensitivity: 0.10
     policy_sensitivity: 0.20
@@ -80,6 +100,7 @@ sectors:
 
   shipping_cyclical:
     label: "航運、鋼鐵與塑化原物料"
+    is_cyclical: true
     us_anchors: ["^GSPC", "CL=F"]
     fx_sensitivity: -0.10            # Exporters/shipping often mildly benefit from TWD depreciation
     policy_sensitivity: 0.50         # Geopolitics / Red Sea / tariffs / China stimulus
@@ -101,6 +122,7 @@ sectors:
 
   heavy_electric_green:
     label: "重電、電網與政策能源"
+    is_cyclical: false
     us_anchors: ["^GSPC", "^IXIC"]
     fx_sensitivity: 0.05
     policy_sensitivity: 0.85         # Highly driven by Taipower grid resilience & energy policy
@@ -118,6 +140,7 @@ sectors:
 
   telecom_domestic_bio:
     label: "電信、內需消費與生技防禦"
+    is_cyclical: false
     us_anchors: ["^GSPC", "^VIX"]
     fx_sensitivity: 0.00
     policy_sensitivity: 0.30

@@ -118,6 +118,11 @@ class GravityMomentumEngine:
         if not universe_df.empty:
             u_cols = universe_df[["ticker", "name", "market", "is_watchlist", "is_attention"]].drop_duplicates("ticker")
             merged = merged.merge(u_cols, on="ticker", how="left")
+            merged["name"] = merged["name"].fillna("").astype(str).str.strip()
+            merged["name"] = np.where(merged["name"] == "", merged["ticker"], merged["name"])
+            merged["market"] = merged["market"].fillna("TWSE")
+            merged["is_watchlist"] = merged["is_watchlist"].fillna(0).astype(int)
+            merged["is_attention"] = merged["is_attention"].fillna(0).astype(int)
         else:
             merged["name"] = merged["ticker"]
             merged["market"] = "TWSE"
@@ -167,7 +172,12 @@ class GravityMomentumEngine:
         # Sort and assign Dual-Horizon Labels + Volatility-Adjusted Weights
         merged = merged.sort_values("composite_score", ascending=False).reset_index(drop=True)
         merged["action_signal"] = merged.apply(_classify_signal, axis=1)
-        merged["recommended_weight"] = self._allocate_weights(merged, regime.recommended_cash_pct)
+        merged["recommended_weight"] = self._allocate_weights(
+            merged,
+            regime.recommended_cash_pct,
+            dominant_regime=regime.dominant_regime,
+            portfolio_mode=self.cfg.portfolio.mode,
+        )
         merged["expected_direction"] = np.where(merged["composite_score"] >= 0.2, 1, np.where(merged["composite_score"] <= -0.2, -1, 0))
 
         return EngineOutput(
@@ -206,26 +216,110 @@ class GravityMomentumEngine:
             adj += scen.electricity_policy_boost * (is_grid * 0.8 - (1.0 - is_grid) * 0.1)
         return pd.Series(adj, index=df.index)
 
-    def _allocate_weights(self, ranked_df: pd.DataFrame, cash_pct: float) -> pd.Series:
-        """Inverse-volatility risk-parity weighting across Top-N with iterative water-filling caps."""
+    def _allocate_weights(
+        self,
+        ranked_df: pd.DataFrame,
+        cash_pct: float,
+        dominant_regime: str = "sector_rotation",
+        portfolio_mode: str = "core_satellite",
+    ) -> pd.Series:
+        """Inverse-volatility risk-parity weighting with optional Core-Satellite benchmark anchor."""
         weights = pd.Series(0.0, index=ranked_df.index)
         equity_budget = max(0.0, 1.0 - cash_pct)
+        if ranked_df.empty or equity_budget <= 0:
+            return weights
+
+        core_set = set(self.cfg.portfolio.core_tickers)
+        max_single = self.cfg.portfolio.max_single_weight
+        max_leader = self.cfg.portfolio.max_single_weight_leader
+        max_sector = self.cfg.portfolio.max_sector_weight
+
+        core_budget = 0.0
+        if portfolio_mode == "core_satellite" and core_set:
+            core_share = (
+                self.cfg.portfolio.core_weight_hot_money
+                if dominant_regime == "hot_money"
+                else self.cfg.portfolio.core_weight_default
+            )
+            # Exclude tickers with strong sell/hedge signal ("過熱減碼/避險", composite_score <= -0.45)
+            core_rows = ranked_df[
+                ranked_df["ticker"].isin(core_set)
+                & (ranked_df["is_attention"] == 0)
+                & (ranked_df["composite_score"] > -0.45)
+            ]
+            if not core_rows.empty:
+                target_core_budget = equity_budget * float(np.clip(core_share, 0.0, 0.75))
+                # Tilt core weights modestly toward composite score while keeping leader anchor
+                core_raw = (1.0 + 0.35 * core_rows["composite_score"].clip(-1.0, 2.0)).clip(lower=0.25)
+                # Give 2330 anchor weight boost inside core if present
+                is_2330 = (core_rows["ticker"] == "2330").astype(float)
+                core_raw = core_raw * (1.0 + 1.2 * is_2330)
+                core_prop = core_raw / core_raw.sum()
+                core_sec_map = core_rows["sector_key"]
+
+                # Apply max_single_weight_leader and max_sector_weight caps with water-filling
+                cw = pd.Series(0.0, index=core_rows.index)
+                c_locked = pd.Series(False, index=core_rows.index)
+                c_rem = target_core_budget
+                for _ in range(15):
+                    c_free = cw.index[~c_locked]
+                    if c_free.empty or c_rem <= 1e-6:
+                        break
+                    cp = core_prop.loc[c_free]
+                    if cp.sum() <= 1e-12:
+                        break
+                    cp = cp / cp.sum()
+                    c_cand = cw.copy()
+                    c_cand.loc[c_free] = cw.loc[c_free] + c_rem * cp
+
+                    c_newly_locked = False
+                    over_leader = c_free[c_cand.loc[c_free] > max_leader + 1e-9]
+                    if len(over_leader) > 0:
+                        cw.loc[over_leader] = max_leader
+                        c_locked.loc[over_leader] = True
+                        c_newly_locked = True
+                    else:
+                        for sec, _ in core_sec_map.loc[c_free].groupby(core_sec_map.loc[c_free]).groups.items():
+                            sec_all = core_rows.index[core_sec_map == sec]
+                            sec_locked_sum = float(cw.loc[sec_all[c_locked.loc[sec_all]]].sum())
+                            sec_cand_sum = float(c_cand.loc[sec_all].sum())
+                            if sec_cand_sum > max_sector + 1e-9:
+                                room = max(0.0, max_sector - sec_locked_sum)
+                                sec_free = sec_all[~c_locked.loc[sec_all]]
+                                sp = core_prop.loc[sec_free]
+                                if sp.sum() > 0:
+                                    cw.loc[sec_free] = np.minimum(max_leader, room * (sp / sp.sum()))
+                                c_locked.loc[sec_free] = True
+                                c_newly_locked = True
+
+                    if not c_newly_locked:
+                        cw = c_cand
+                        break
+                    c_rem = max(0.0, target_core_budget - float(cw.loc[c_locked].sum()))
+
+                weights.loc[cw.index] = cw
+                core_budget = float(weights.sum())
+
+        sat_budget = max(0.0, equity_budget - core_budget)
         eligible = ranked_df[(ranked_df["composite_score"] > 0.0) & (ranked_df["is_attention"] == 0)].head(
             self.cfg.portfolio.top_n
         )
-        if eligible.empty or equity_budget <= 0:
-            return weights
+        if eligible.empty or sat_budget <= 0:
+            return weights.round(4)
 
         raw = eligible["composite_score"].clip(lower=0.05) / eligible["vol_20d"].clip(lower=0.10)
         base_prop = raw / raw.sum()
-        max_single = self.cfg.portfolio.max_single_weight
-        max_sector = self.cfg.portfolio.max_sector_weight
         sec_map = eligible["sector_key"]
 
-        # Iterative water-filling redistribution so equity_budget is fully invested when feasible
+        # Per-ticker cap: core leaders can hold up to max_leader
+        per_cap = eligible["ticker"].map(
+            lambda t: max_leader if (portfolio_mode == "core_satellite" and t in core_set) else max_single
+        )
+
+        # Iterative water-filling redistribution for Satellite sleeve
         w = pd.Series(0.0, index=eligible.index)
         locked = pd.Series(False, index=eligible.index)
-        remaining = equity_budget
+        remaining = sat_budget
 
         for _ in range(15):
             free_idx = w.index[~locked]
@@ -239,33 +333,38 @@ class GravityMomentumEngine:
             cand.loc[free_idx] = w.loc[free_idx] + remaining * prop
 
             newly_locked = False
-            # Single-stock cap check
-            over_single = free_idx[cand.loc[free_idx] > max_single + 1e-9]
+            # Total weight cap = existing core + satellite candidate
+            tot_cand = weights.loc[free_idx] + cand.loc[free_idx]
+            over_single = free_idx[tot_cand > per_cap.loc[free_idx] + 1e-9]
             if len(over_single) > 0:
-                w.loc[over_single] = max_single
+                allowed_sat = (per_cap.loc[over_single] - weights.loc[over_single]).clip(lower=0.0)
+                w.loc[over_single] = allowed_sat
                 locked.loc[over_single] = True
                 newly_locked = True
             else:
-                # Sector cap check
-                for sec, idx in sec_map.loc[free_idx].groupby(sec_map.loc[free_idx]).groups.items():
+                # Total sector cap includes Core weights across ALL ranked_df tickers in that sector
+                for sec, _ in sec_map.loc[free_idx].groupby(sec_map.loc[free_idx]).groups.items():
+                    all_sec_idx = ranked_df.index[ranked_df["sector_key"] == sec]
+                    core_sec_sum = float(weights.loc[all_sec_idx].sum())
                     sec_all = eligible.index[sec_map == sec]
-                    sec_locked_sum = float(w.loc[sec_all[locked.loc[sec_all]]].sum())
-                    sec_cand_sum = float(cand.loc[sec_all].sum())
-                    if sec_cand_sum > max_sector + 1e-9:
-                        room = max(0.0, max_sector - sec_locked_sum)
+                    sec_locked_sat = float(w.loc[sec_all[locked.loc[sec_all]]].sum())
+                    sec_cand_total = core_sec_sum + float(cand.loc[sec_all].sum())
+                    if sec_cand_total > max_sector + 1e-9:
+                        room = max(0.0, max_sector - core_sec_sum - sec_locked_sat)
                         sec_free = sec_all[~locked.loc[sec_all]]
                         sp = base_prop.loc[sec_free]
                         if sp.sum() > 0:
-                            w.loc[sec_free] = np.minimum(max_single, room * (sp / sp.sum()))
+                            cap_sat = (per_cap.loc[sec_free] - weights.loc[sec_free]).clip(lower=0.0)
+                            w.loc[sec_free] = np.minimum(cap_sat, room * (sp / sp.sum()))
                         locked.loc[sec_free] = True
                         newly_locked = True
 
             if not newly_locked:
                 w = cand
                 break
-            remaining = max(0.0, equity_budget - float(w.loc[locked].sum()))
+            remaining = max(0.0, sat_budget - float(w.loc[locked].sum()))
 
-        weights.loc[w.index] = w
+        weights.loc[w.index] = weights.loc[w.index] + w
         return weights.round(4)
 
 

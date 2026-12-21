@@ -38,6 +38,9 @@ model:
   rim_horizon_years: 5               # Residual Income projection horizon
   rim_fade_rate: 0.18                # Annual ROE mean-reversion speed toward r_e
   fair_value_band_pct: 0.15          # +/- 15% fundamental uncertainty band
+  cyclical_roe_cap: 0.18             # Through-the-Cycle ROE cap for cyclical sectors
+  cyclical_roe_shrink_to_re: 0.45    # Shrink peak cyclical ROE toward r_e / median
+  cyclical_fade_rate: 0.35           # Faster ROE mean-reversion for cyclical stocks
 
   # Layer 2: Shallow-Dish Momentum Transfer
   beta_window_days: 60               # Rolling US/FX sensitivity window
@@ -49,29 +52,40 @@ model:
   # Layer 3: Regime Weights {fundamental, momentum, policy_guard}
   regime_weights:
     hot_money:
-      fundamental: 0.35
-      momentum: 0.55
-      policy_guard: 0.10
-      recommended_cash_pct: 0.10
+      fundamental: 0.37
+      momentum: 0.60
+      policy_guard: 0.03
+      recommended_cash_pct: 0.03
     sector_rotation:
       fundamental: 0.45
-      momentum: 0.45
-      policy_guard: 0.10
-      recommended_cash_pct: 0.20
+      momentum: 0.50
+      policy_guard: 0.05
+      recommended_cash_pct: 0.15
     panic_guard:
-      fundamental: 0.45
-      momentum: 0.25
-      policy_guard: 0.30
-      recommended_cash_pct: 0.35
+      fundamental: 0.50
+      momentum: 0.30
+      policy_guard: 0.20
+      recommended_cash_pct: 0.30
     macro_tighten:
       fundamental: 0.70
-      momentum: 0.20
-      policy_guard: 0.10
-      recommended_cash_pct: 0.45
+      momentum: 0.25
+      policy_guard: 0.05
+      recommended_cash_pct: 0.40
 
 portfolio:
+  mode: "core_satellite"             # "pure_alpha" | "core_satellite"
   top_n: 20
-  max_single_weight: 0.12            # 單一個股權重上限 12%
+  core_weight_hot_money: 0.45        # Core benchmark anchor weight in hot_money regime
+  core_weight_default: 0.30          # Core benchmark anchor weight in other regimes
+  core_tickers:
+    - "2330"  # 台積電
+    - "2317"  # 鴻海
+    - "2454"  # 聯發科
+    - "2308"  # 台達電
+    - "2881"  # 富邦金
+    - "2882"  # 國泰金
+  max_single_weight: 0.12            # 一般個股權重上限 12%
+  max_single_weight_leader: 0.25     # 大型核心權值龍頭放寬上限 25%
   max_sector_weight: 0.35            # 單一產業群組權重上限 35%
 
 costs:

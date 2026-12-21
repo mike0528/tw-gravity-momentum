@@ -221,6 +221,22 @@ class MarketRepository:
         with self.connect() as conn:
             conn.execute("UPDATE universe_stocks SET is_core_pool = 0;")
 
+    def load_modeling_frames(self, as_of_date: str | None = None):
+        """Return (univ_all, prices_core, chips, revs, fins, macro) consistently across CLI and UI."""
+        univ_all = self.load_universe(core_only=False)
+        prices = self.load_prices()
+        if not univ_all.empty and not prices.empty:
+            core_mask = (univ_all["is_core_pool"] == 1) | (univ_all["is_watchlist"] == 1)
+            core_tickers = set(univ_all.loc[core_mask, "ticker"].tolist())
+            prices_core = prices[prices["ticker"].isin(core_tickers)].copy() if core_tickers else prices
+        else:
+            prices_core = prices
+        chips = self.load_chips()
+        revs = self.load_revenues(as_of_date=as_of_date)
+        fins = self.load_financials(as_of_date=as_of_date)
+        macro = self.load_macro()
+        return univ_all, prices_core, chips, revs, fins, macro
+
     def load_ledger(self, limit: int | None = None, limit_runs: int | None = None) -> pd.DataFrame:
         if limit_runs is not None:
             sql = """

@@ -22,6 +22,7 @@ US_MACRO_SYMBOLS = [
     "^TNX",    # US 10-Year Treasury Yield (x10 in Yahoo, i.e. 4.25 -> 4.25)
     "NVDA",    # AI Anchor
     "TSM",     # TSMC ADR
+    "MU",      # Micron Technology (Memory Anchor)
     "XLF",     # US Financials ETF
     "CL=F",    # Crude Oil Futures
     "TWD=X",   # USD/TWD Exchange Rate
@@ -149,6 +150,33 @@ class UsMacroClient:
             {"series_id": "TW_M2_YOY", "trade_date": dt, "value": float(m2_yoy)},
             {"series_id": "TW_POLICY_RATE", "trade_date": dt, "value": float(policy_rate)},
         ]
+        return pd.DataFrame(rows)
+
+    @staticmethod
+    def load_taiwan_macro_history(csv_path: str | None = None) -> pd.DataFrame:
+        """Load editable monthly Taiwan macro history CSV (NDC score, M1B/M2 YoY, policy rate)."""
+        from pathlib import Path
+        from tw_gm.config import PROJECT_ROOT
+
+        p = Path(csv_path) if csv_path else (PROJECT_ROOT / "config" / "tw_macro_history.csv")
+        if not p.is_file():
+            return pd.DataFrame(columns=["series_id", "trade_date", "value"])
+        df = pd.read_csv(p, comment="#")
+        if df.empty or "trade_date" not in df.columns:
+            return pd.DataFrame(columns=["series_id", "trade_date", "value"])
+        mapping = {
+            "ndc_score": "TW_NDC_SCORE",
+            "m1b_yoy": "TW_M1B_YOY",
+            "m2_yoy": "TW_M2_YOY",
+            "policy_rate": "TW_POLICY_RATE",
+        }
+        rows: list[dict[str, object]] = []
+        for r in df.itertuples(index=False):
+            dt = str(r.trade_date).strip()
+            for col, sid in mapping.items():
+                val = getattr(r, col, None)
+                if val is not None and pd.notna(val):
+                    rows.append({"series_id": sid, "trade_date": dt, "value": float(val)})
         return pd.DataFrame(rows)
 
 

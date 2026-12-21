@@ -160,6 +160,9 @@ def compute_fundamental_gravity(
         ttm_roe = 0.08
         bvps = None
         val_method = "MarketMultipleFallback"
+        sec_spec = cfg.sectors.get(sector)
+        is_cyclical = bool(sec_spec.is_cyclical) if sec_spec else False
+        roe_mode = "Normal"
 
         if f_row is not None and fg is not None and not fg.empty:
             fg_tail = fg.tail(4)
@@ -169,6 +172,31 @@ def compute_fundamental_gravity(
                 # Annualize single-quarter ROE smoothly without the 15% cliff discontinuity
                 ttm_roe = float(roe_vals.sum()) if len(roe_vals) == 4 else float(roe_vals.mean() * 4.0)
                 ttm_roe = float(np.clip(ttm_roe, -0.30, 0.55))
+
+            # Through-the-Cycle (TTC) ROE normalization for cyclical sectors (shipping, memory, raw materials)
+            rim_roe = ttm_roe
+            eff_fade = cfg.model.rim_fade_rate
+            if is_cyclical:
+                roe_mode = "Cyclical-TTC"
+                fg_cyc = fg.tail(16).copy()
+                fg_cyc["roe_num"] = pd.to_numeric(fg_cyc["roe"], errors="coerce")
+                fg_cyc["q_ord"] = fg_cyc["fiscal_quarter"].astype(str).map(_quarter_ordinal)
+                fg_cyc = fg_cyc.dropna(subset=["roe_num", "q_ord"]).sort_values("q_ord")
+                ann_hist_vals: list[float] = []
+                if len(fg_cyc) >= 4:
+                    q_ords = fg_cyc["q_ord"].to_numpy(dtype=int)
+                    roe_arr = fg_cyc["roe_num"].to_numpy(dtype=float)
+                    for i in range(3, len(fg_cyc)):
+                        # Only sum 4 strictly consecutive quarters (no gap distortion)
+                        if q_ords[i] - q_ords[i - 3] == 3:
+                            ann_hist_vals.append(float(roe_arr[i - 3 : i + 1].sum()))
+                if len(ann_hist_vals) >= 4:
+                    median_cyc_roe = float(np.clip(np.median(ann_hist_vals), -0.10, cfg.model.cyclical_roe_cap))
+                else:
+                    median_cyc_roe = min(ttm_roe, r_e + 0.02)
+                shrunk_ttm = ttm_roe + cfg.model.cyclical_roe_shrink_to_re * (r_e - ttm_roe)
+                rim_roe = float(np.clip(0.60 * median_cyc_roe + 0.40 * shrunk_ttm, -0.10, cfg.model.cyclical_roe_cap))
+                eff_fade = cfg.model.cyclical_fade_rate
 
             gm_slope = safe_slope(pd.to_numeric(fg_tail["gross_margin"], errors="coerce").to_numpy())
             om_slope = safe_slope(pd.to_numeric(fg_tail["op_margin"], errors="coerce").to_numpy())
@@ -195,18 +223,24 @@ def compute_fundamental_gravity(
                 bvps = float(bvps_raw)
                 rim_val = _residual_income_value(
                     bvps=bvps,
-                    roe=ttm_roe,
-                    rev_yoy_pct=rev_yoy_latest,
+                    roe=rim_roe,
+                    rev_yoy_pct=rev_yoy_latest if not is_cyclical else float(np.clip(rev_yoy_latest, -25.0, 25.0)),
                     r_e=r_e,
                     horizon=cfg.model.rim_horizon_years,
-                    fade_rate=cfg.model.rim_fade_rate,
+                    fade_rate=eff_fade,
                 )
-                # Blend RIM with Gordon/Franchise Earnings Value for sustained-moat businesses
+                # Blend RIM with Franchise Earnings Value (cyclical stocks rely more on book/RIM)
                 if ttm_eps > 0:
-                    growth_g = float(np.clip(rev_yoy_latest / 100.0 * 0.25, 0.01, r_e - 0.025))
-                    justified_pe = float(np.clip(1.0 / max(r_e - growth_g, 0.035), 8.0, 26.0))
-                    earnings_val = ttm_eps * justified_pe
-                    fair_val = 0.55 * rim_val + 0.45 * earnings_val
+                    if is_cyclical:
+                        cyc_eps = min(ttm_eps, bvps * cfg.model.cyclical_roe_cap)
+                        justified_pe = float(np.clip(1.0 / max(r_e - 0.01, 0.06), 7.0, 14.0))
+                        earnings_val = cyc_eps * justified_pe
+                        fair_val = 0.70 * rim_val + 0.30 * earnings_val
+                    else:
+                        growth_g = float(np.clip(rev_yoy_latest / 100.0 * 0.25, 0.01, r_e - 0.025))
+                        justified_pe = float(np.clip(1.0 / max(r_e - growth_g, 0.035), 8.0, 26.0))
+                        earnings_val = ttm_eps * justified_pe
+                        fair_val = 0.55 * rim_val + 0.45 * earnings_val
                 else:
                     fair_val = rim_val
                 val_method = "RIM+DuPont"
@@ -218,14 +252,21 @@ def compute_fundamental_gravity(
             dy = float(r.dividend_yield) if pd.notna(r.dividend_yield) else 0.0
             if pb and pe and pe < 100:
                 implied_roe = float(np.clip(pb / pe, -0.20, 0.45))
+                if is_cyclical:
+                    roe_mode = "Cyclical-TTC"
+                    implied_roe = float(np.clip(
+                        implied_roe + cfg.model.cyclical_roe_shrink_to_re * (r_e - implied_roe),
+                        -0.10,
+                        cfg.model.cyclical_roe_cap,
+                    ))
                 implied_bvps = price / pb
                 fair_val = _residual_income_value(
                     bvps=implied_bvps,
                     roe=implied_roe,
-                    rev_yoy_pct=rev_yoy_latest,
+                    rev_yoy_pct=rev_yoy_latest if not is_cyclical else float(np.clip(rev_yoy_latest, -25.0, 25.0)),
                     r_e=r_e,
                     horizon=cfg.model.rim_horizon_years,
-                    fade_rate=cfg.model.rim_fade_rate,
+                    fade_rate=cfg.model.cyclical_fade_rate if is_cyclical else cfg.model.rim_fade_rate,
                 )
                 ttm_roe = implied_roe
                 dupont_quality = float(implied_roe * 0.5 + (dy / 100.0) * 0.8)
@@ -256,6 +297,7 @@ def compute_fundamental_gravity(
                 "valuation_gap_pct": (fair_val / price - 1.0) * 100.0,
                 "gravity_gap_raw": gravity_gap,
                 "valuation_method": val_method,
+                "roe_mode": roe_mode,
                 "tw_erp": macro.tw_erp,
                 "m1b_m2_spread": macro.m1b_m2_spread,
                 "ndc_score": macro.ndc_score,
@@ -308,3 +350,11 @@ def _residual_income_value(
     terminal_ri = (curr_roe - r_e) * bv
     pv_tv = (terminal_ri / max(1.0 + r_e - omega, 0.15)) / ((1.0 + r_e) ** horizon)
     return max(bvps + pv_ri + pv_tv, bvps * 0.4)
+
+
+def _quarter_ordinal(fq: str) -> int | None:
+    """Convert 'YYYYQn' into a monotonic integer ordinal for continuity checks."""
+    s = str(fq).strip().upper()
+    if len(s) == 6 and s[4] == "Q" and s[:4].isdigit() and s[5] in "1234":
+        return int(s[:4]) * 4 + (int(s[5]) - 1)
+    return None

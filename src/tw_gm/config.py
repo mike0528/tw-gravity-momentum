@@ -56,6 +56,9 @@ class ModelConfig(BaseModel):
     rim_horizon_years: int = 5
     rim_fade_rate: float = 0.18
     fair_value_band_pct: float = 0.15
+    cyclical_roe_cap: float = 0.18
+    cyclical_roe_shrink_to_re: float = 0.45
+    cyclical_fade_rate: float = 0.35
     beta_window_days: int = 60
     sector_flux_window_days: int = 60
     retail_overheat_margin_z: float = 1.5
@@ -65,8 +68,13 @@ class ModelConfig(BaseModel):
 
 
 class PortfolioConfig(BaseModel):
+    mode: str = "core_satellite"
     top_n: int = 20
+    core_weight_hot_money: float = 0.45
+    core_weight_default: float = 0.30
+    core_tickers: List[str] = Field(default_factory=lambda: ["2330", "2317", "2454", "2308", "2881", "2882"])
     max_single_weight: float = 0.12
+    max_single_weight_leader: float = 0.25
     max_sector_weight: float = 0.35
 
 
@@ -86,6 +94,7 @@ class CostConfig(BaseModel):
 
 class SectorSpec(BaseModel):
     label: str
+    is_cyclical: bool = False
     us_anchors: List[str]
     fx_sensitivity: float
     policy_sensitivity: float
