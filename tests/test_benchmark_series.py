@@ -10,7 +10,7 @@ import sqlite3
 import pandas as pd
 import pytest
 
-from tw_gm.data.benchmark import (
+from tw_gm.db.benchmark import (
     BENCHMARK_CSV_REQUIRED_COLUMNS,
     BenchmarkCsvError,
     TAIEX_TOTAL_RETURN_SERIES_ID,

@@ -19,7 +19,7 @@
 | `data/finmind_client.py` | FinMind v4 財報與營收（彈性面額股數推估、YTD 現金流還原） |
 | `data/us_macro.py` | Yahoo Finance 美股／台股歷史與台灣總經載入 |
 | `data/pipeline.py` | 兩階段漏斗與增量同步管線 |
-| `data/benchmark.py` | 基準序列（`TAIEX_TOTAL_RETURN`）正規化 CSV 解析與存取（離線，不連網） |
+| `db/benchmark.py` | 基準序列（`TAIEX_TOTAL_RETURN`）正規化 CSV 解析與存取（離線，不連網） |
 | `db/schema.sql`、`db/repository.py` | SQLite schema（含防改刪 Trigger；P2 新增 `price_observations`、`benchmark_series`）與存取層（含價格觀測／基準序列存取） |
 | `model/fundamental.py` | Layer 1 基本面引力、景氣循環股 TTC ROE |
 | `model/momentum_field.py` | Layer 2 淺碟動能移轉場（台美截止時間對齊） |

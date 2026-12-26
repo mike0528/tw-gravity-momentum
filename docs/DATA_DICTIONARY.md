@@ -156,7 +156,7 @@
 索引：`idx_benchmark_series_date (trade_date)`。
 
 - 系列 ID 約定：`TAIEX_TOTAL_RETURN` 只能來自含息報酬指數；**`^TWII`／`TWII`（價格版、不含股利）不得寫入 `benchmark_series`，也不得混入 `TAIEX_TOTAL_RETURN`**（存取層直接拒絕）。
-- `src/tw_gm/data/benchmark.py`（離線、不連網）：`parse_benchmark_csv(path, series_id, source, data_version, fetched_at)` 解析正規化 CSV（至少 `trade_date`、`value` 兩欄；`trade_date` 為 `YYYY-MM-DD`；`value` 空白 → NULL，不以 0 代替；缺欄／非法日期／重複日期／非數值 → `BenchmarkCsvError`，不靜默覆蓋）；`upsert_benchmark_series(repo, rows)`、`load_benchmark_series(repo, series_id, ...)`。
+- `src/tw_gm/db/benchmark.py`（離線、不連網；依 SPEC §3.2「或同風格模組」置於 `db/`，原因見任務 03_DELIVERY）：`parse_benchmark_csv(path, series_id, source, data_version, fetched_at)` 解析正規化 CSV（至少 `trade_date`、`value` 兩欄；`trade_date` 為 `YYYY-MM-DD`；`value` 空白 → NULL，不以 0 代替；缺欄／非法日期／重複日期／非數值 → `BenchmarkCsvError`，不靜默覆蓋）；`upsert_benchmark_series(repo, rows)`、`load_benchmark_series(repo, series_id, ...)`。
 - 正式歷史回補與官方來源核實屬後續任務；本階段不宣稱已接入官方來源。
 
 ## 13. coverage 清冊（`twgm-coverage`）
