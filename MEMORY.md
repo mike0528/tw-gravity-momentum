@@ -1,6 +1,6 @@
 # MEMORY｜tw-gravity-momentum
 
-更新日：2026-12-26（onboarding）。此檔是接續工作用的工作記憶；事實層級盡量標明。
+更新日：2026-12-26（onboarding；同日晚間更新 TASK-20261226-002～004 進度）。此檔是接續工作用的工作記憶；事實層級盡量標明。
 
 ## 1. 位置與身分
 
@@ -8,17 +8,24 @@
 - 舊 `/Users/mikechang/AI_程式設計` 維持原狀、唯讀；`projects/stock-research/` 暫停唯讀（工作樹有未提交變更，不動）。
 - Onboarding 方式（Owner 核准方案 A）：只匯入已 commit 的 Git 狀態與三個規劃文件（置於 `docs/reference/`）；舊未提交成果只做盤點、未匯入。盤點見 `../../ai-factory/tasks/tw-gravity-momentum/TASK-20261226-001/OLD_UNCOMMITTED_INVENTORY.md`。
 
-## 2. 目前進度（來源：舊 `HANDOFF.md`，2026-12-22；在本 repo 尚未重新驗證）
+## 2. 目前進度
+
+**新主線更新（2026-12-26）**：`main` 已合併 `TASK-20261226-002`（merge `5bd1694`，舊正式帳本匯出檔唯讀驗證器 `scripts/verify_forward_ledger_export.py`，24 項測試）與 `TASK-20261226-003`（merge `da0f660`，P2 第一階段：`price_observations`／`benchmark_series` 新表、`src/tw_gm/db/benchmark.py`、`twgm-coverage`，37 項測試）。`TASK-20261226-004` 新增受控匯入 CLI `scripts/import_forward_ledger_export.py`、基線 manifest `ledger/formal_ledger_baseline.json` 與 24 項測試；`.gitignore` 排除 `ledger/forward_ledger.jsonl`、`ledger/daily_head.json`（正式資料檔只留本機、不進 Git／交接包）。合併後由 Integrator 在 canonical `ledger/` 執行實際匯入與重新驗證（SPEC §3.4）。**SQLite DB 未匯入**。
+
+以下為舊 `HANDOFF.md`（2026-12-22）記載；本 repo 的驗證進度以 `docs/VALIDATION.md` 為準：
 
 - **v4 路線**：`docs/reference/plan_v4.md`（2026-12-21）。舊 `HANDOFF.md` 稱其為「已核准的 v4 開發計畫」；但 `plan_v4.md` 自身標題與 §6 仍寫「提案，待使用者確認」。→ 文件衝突，待 Owner 確認是否已正式核准全部 12 項衝突處理與 3 個待確認事項。
 - **P0（已完成）**：Git 比對、DB 盤點、`MU` 補齊至 1,001 筆、總經去未來日期與停止寫入預設值、v3 × reeng-v2 整併為 v4。
 - **P1（已啟動，進行中）**：
   - 資料庫：SQLite `forward_ledger`／`forward_ledger_outcomes` 具 `BEFORE UPDATE/DELETE` 防篡改 Trigger；JSONL SHA-256 雜湊鏈 + `daily_head.json`。
   - 2026-12-22 08:04 +08:00 寫入首筆正式 `v2-baseline` 紀錄：690 筆 = 230 檔 × 20/60/252 三期限；當時 `twgm-ledger --verify` 回報 `chains_match: True`。
+  - 匯出檔（`forward_ledger.jsonl` 690 行／1,401,901 bytes、`daily_head.json` 299 bytes）已於 `TASK-20261226-002` 唯讀驗證通過：`ok: true`、`head_matches: true`、`unique_key_count = 690`、`duplicate_key_count = 0`、0 errors；數值固定於 `ledger/formal_ledger_baseline.json`。
+  - `TASK-20261226-004` 提供受控匯入工具（先比對基線、再呼叫既有驗證器、拒絕覆寫、暫存檔＋原子 rename）；合併後由 Integrator 把資料檔匯入 canonical 本機 `ledger/`、不進 Git；**SQLite `forward_ledger` 表未還原、DB 未匯入**。
   - 第一序列 250 檔 `p1-draft` 已封存於 `ledger/archive_p1_draft_*` 與 SQLite `forward_ledger_p1_draft`，不列入正式證據。
-  - **待完成**：連續 5 個交易日成功（或如實記漏跑）、重跑不重複、雜湊鏈驗證通過；P1 是否完成尚未驗證。
-- **P2（下一步，未實作）**：資料地基修正（raw／adjusted 價格分離、加權股價報酬指數、`coverage.csv`、免費歷史回補、停牌／下市／漲跌停處理、總經 CSV 核實）。
-  - 舊工作區 `.ai-factory/tasks/TASK-20261222-002/` 有 P2 價格口徑的特性化測試（5 項合成測試，PASS_WITH_WARNINGS，兩輪）與設計提案 `25_P2_PRICE_DESIGN.md`（建議優先細化方案 B：價格觀測表，另立 migration 授權）。**只是設計提案，未實作、未核實供應商授權**；程式與測試未匯入新主線。
+  - **待完成**：連續 5 個交易日成功（或如實記漏跑）、重跑不重複、雜湊鏈驗證通過；P1 是否完成尚未驗證（仍待核實）。
+- **P2（第一階段已合併，正式資料未動）**：資料地基修正（raw／adjusted 價格分離、加權股價報酬指數、`coverage.csv`、免費歷史回補、停牌／下市／漲跌停處理、總經 CSV 核實）。
+  - `TASK-20261226-003` 已合併：`schema.sql` 新增 `price_observations`、`benchmark_series` 兩表與存取方法；`src/tw_gm/db/benchmark.py`（CSV 解析，拒絕 `^TWII` 混充含息報酬指數）；`twgm-coverage` coverage 清冊。僅以合成資料測試；**舊 `daily_prices` 未改、讀取者未切換、正式 DB 未套用、正式資料回補／migration 未執行、coverage 未對正式 DB 產生**。
+  - 舊工作區 `.ai-factory/tasks/TASK-20261222-002/` 的設計提案 `25_P2_PRICE_DESIGN.md`（方案 B：價格觀測表）為本階段的設計依據；未核實供應商授權。
 - **P3–P6**：未開始（v4 模型再工程、首輪驗證與凍結、調權影子版、介面擴充）。
 
 ## 3. 已確認的環境與資料缺口（節錄舊 HANDOFF）
@@ -36,15 +43,16 @@
 - 任務清單：`python3 ai-factory/scripts/factory.py list --project tw-gravity-momentum`
 - 流程標準：`ai-factory/standards/WORKFLOW.md`、`REVIEW_STANDARD.md`
 - 專案登錄：`ai-factory/project-registry/projects.json`
-- 舊未提交成果：仍只在 `/Users/mikechang/AI_程式設計`（唯讀）。重要者包含正式 P1 帳本資料 `ledger/forward_ledger.jsonl`（1,401,901 bytes）、`ledger/daily_head.json`、兩個新測試檔、`HANDOFF.md`、舊 `.ai-factory/`。
+- 舊未提交成果：仍只在 `/Users/mikechang/AI_程式設計`（唯讀）。重要者包含正式 P1 帳本資料 `ledger/forward_ledger.jsonl`（1,401,901 bytes）、`ledger/daily_head.json`、兩個新測試檔、`HANDOFF.md`、舊 `.ai-factory/`。其中兩個帳本匯出檔已由 `TASK-20261226-002` 唯讀驗證；`TASK-20261226-004` 提供受控匯入工具 `scripts/import_forward_ledger_export.py`，合併後由 Integrator 匯入 canonical 本機 `ledger/`（資料檔 gitignore、不進 Git；基線 manifest `ledger/formal_ledger_baseline.json` 進 Git）；舊工作區未被修改。
+- 新主線已合併的相關檔案：`scripts/verify_forward_ledger_export.py`（002）、`scripts/import_forward_ledger_export.py`、`ledger/formal_ledger_baseline.json`（004）、`src/tw_gm/db/benchmark.py`、`src/tw_gm/validation/coverage.py`（003）。
 - 舊 P2 設計：`/Users/mikechang/AI_程式設計/.ai-factory/tasks/TASK-20261222-002/10_SPEC.md`、`25_P2_PRICE_DESIGN.md`（唯讀參考）。
 
 ## 5. 下一步
 
-1. 等 Owner 驗收 onboarding 基線（任務 TASK-20261226-001）。
-2. 請 Owner 決定：(a) 是否匯入舊未提交成果、各以何種任務處理（P1 帳本資料與 `daily_head.json` 的接續最優先，因其影響前瞻觀察連續性；兩個未提交測試檔可能屬 P1/P2 驗證）；(b) v4 是否正式核准、P2 優先順序與範圍；(c) GitHub remote。
-3. Lead 據以建立下一個任務（預期 P2 為 type D 或拆成多個 type C/D；含四維驗收、SPEC 草案後送 Owner 核准）。
-4. P1 觀察期狀態（連續 5 個交易日）需由後續任務在受控方式下核實。
+1. `TASK-20261226-004`：Owner 驗收／核准合併後，由 Integrator 在 canonical `main` 執行受控匯入（SPEC §3.4）並重新驗證（`ok: true`、690 行、`head_matches: true`、0 errors、sha256 與 `ledger/formal_ledger_baseline.json` 一致），證據寫入任務 `evidence/IMPORT_REPORT.md` 與 `ledger_import_report.json`。
+2. SQLite `forward_ledger` 表還原／DB 匯入**未執行**，需另立 type C/D 任務並經 Owner 核准；P1 連續 5 個交易日觀察期仍需核實。
+3. P2 後續（另立任務）：正式資料回補、migration 套用 `price_observations`／`benchmark_series`、舊讀取者切換、總經 CSV 核實、正式 DB 的 `coverage.csv`。P2 正式回補／migration 目前**未執行**。
+4. 其餘待決：GitHub remote（`DECISIONS.md` Q-004）；舊未提交的兩個測試檔與其他項目仍未匯入。
 
 ## 6. 不要重複的錯 / 提醒
 

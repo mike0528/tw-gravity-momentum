@@ -110,7 +110,7 @@
 | `previous_sha256`、`entry_sha256` | TEXT NOT NULL | 雜湊鏈 |
 | **UNIQUE** | `(as_of_date, model_version, horizon_days, ticker)` | 唯一鍵 |
 
-索引：`(as_of_date, model_version, horizon_days)`。Trigger：`trg_fwd_ledger_no_update`、`trg_fwd_ledger_no_delete`。鏡像：`ledger/forward_ledger.jsonl`、`ledger/daily_head.json`（皆未匯入新 repo）。
+索引：`(as_of_date, model_version, horizon_days)`。Trigger：`trg_fwd_ledger_no_update`、`trg_fwd_ledger_no_delete`。鏡像：`ledger/forward_ledger.jsonl`、`ledger/daily_head.json`（本機資料檔，`.gitignore` 排除、不進 Git／交接包；以 `scripts/import_forward_ledger_export.py` 受控匯入，基線見 `ledger/formal_ledger_baseline.json`；合併後由 Integrator 在 canonical `ledger/` 執行匯入；SQLite DB 未匯入）。
 
 ## 9. `forward_ledger_outcomes`
 
@@ -120,7 +120,7 @@
 
 - `ledger/archive_p1_draft_daily_head.json`、`ledger/archive_p1_draft_forward_ledger.jsonl`（已追蹤）：封存 `p1-draft` 原型 250 筆，不列正式前瞻證據。
 - SQLite `forward_ledger_p1_draft`：封存表，不列正式證據。
-- 待匯入（僅在舊工作區未提交）：`ledger/forward_ledger.jsonl`（1,401,901 bytes，sha256 前 16 碼 `a9032eba512cb9c6`）、`ledger/daily_head.json`（299 bytes，`bf615ce06f055a71`）。
+- 正式匯出檔（僅在舊工作區未提交；已由 `TASK-20261226-002` 唯讀驗證：`ok: true`、690 行、`head_matches: true`、0 errors）：`ledger/forward_ledger.jsonl`（1,401,901 bytes、690 行、sha256 `a9032eba512cb9c6…`）、`ledger/daily_head.json`（299 bytes、sha256 `bf615ce06f055a71…`）。完整數值（sha256、bytes、鏈頭、唯一鍵數、維度筆數）記於 `ledger/formal_ledger_baseline.json`（進 Git）；`TASK-20261226-004` 新增 `scripts/import_forward_ledger_export.py` 受控匯入（先比對基線、呼叫驗證器、拒絕覆寫、暫存＋原子 rename）。合併後兩檔位於 canonical `ledger/`（`.gitignore` 排除、不進 Git）；SQLite `forward_ledger` 表未還原、DB 未匯入。
 
 ## 11. `price_observations`（P2 新增，TASK-20261226-003）
 
