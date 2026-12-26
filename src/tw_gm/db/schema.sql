@@ -207,3 +207,37 @@ BEFORE DELETE ON forward_ledger_outcomes
 BEGIN
     SELECT RAISE(ABORT, 'forward_ledger_outcomes is append-only: DELETE forbidden');
 END;
+
+-- P2: price observations (raw / adjusted kept separate, with source, version and fetch time).
+-- Legacy daily_prices is left untouched and is NOT copied or reclassified into this table.
+CREATE TABLE IF NOT EXISTS price_observations (
+    ticker TEXT NOT NULL,
+    trade_date TEXT NOT NULL,
+    field TEXT NOT NULL CHECK (field IN ('open','high','low','close')),
+    basis TEXT NOT NULL CHECK (basis IN ('raw','adjusted')),
+    value REAL,
+    source TEXT NOT NULL,
+    source_field TEXT NOT NULL DEFAULT '',
+    data_version TEXT NOT NULL,
+    adjustment_method TEXT NOT NULL DEFAULT 'unknown',
+    available_at TEXT,
+    fetched_at TEXT NOT NULL,
+    quality_flags_json TEXT NOT NULL DEFAULT '[]',
+    PRIMARY KEY (ticker, trade_date, field, basis, source, data_version)
+);
+CREATE INDEX IF NOT EXISTS idx_price_obs_date ON price_observations (trade_date);
+CREATE INDEX IF NOT EXISTS idx_price_obs_source ON price_observations (source, data_version);
+
+-- P2: benchmark series (e.g. TAIEX_TOTAL_RETURN = 發行量加權股價報酬指數, total return).
+-- ^TWII (price index, ex-dividend) must never be stored under the total-return series id.
+CREATE TABLE IF NOT EXISTS benchmark_series (
+    series_id TEXT NOT NULL,
+    trade_date TEXT NOT NULL,
+    value REAL,
+    source TEXT NOT NULL,
+    data_version TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    quality_flags_json TEXT NOT NULL DEFAULT '[]',
+    PRIMARY KEY (series_id, trade_date, source, data_version)
+);
+CREATE INDEX IF NOT EXISTS idx_benchmark_series_date ON benchmark_series (trade_date);

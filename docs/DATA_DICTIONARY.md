@@ -1,6 +1,6 @@
 # DATA_DICTIONARY｜tw-gravity-momentum
 
-依據：`src/tw_gm/db/schema.sql`（追蹤版本，2026-12-21 `d3a2f37`）與舊 `HANDOFF.md`（2026-12-22）、`plan_v4.md` §3 的實測摘要。本文件只列 schema 定義與交接記載的資料現況；**新 repo 於 2026-12-26 onboarding 時沒有 `data/tw_gm.sqlite`，未重新量測筆數**。
+依據：`src/tw_gm/db/schema.sql`（追蹤版本，2026-12-21 `d3a2f37`；TASK-20261226-003 新增 `price_observations`、`benchmark_series` 兩表，舊表定義未改）與舊 `HANDOFF.md`（2026-12-22）、`plan_v4.md` §3 的實測摘要。本文件只列 schema 定義與交接記載的資料現況；**新 repo 於 2026-12-26 onboarding 時沒有 `data/tw_gm.sqlite`，未重新量測筆數**。新表目前僅以合成資料測試，正式 DB 尚未套用、尚未回補（見 §11～§13）。
 
 符號：PK = 主鍵；NOT NULL 表示必填；「現況」為舊環境 2026-12-21/22 量測，非本 repo 重測。
 
@@ -30,7 +30,7 @@
 | `turnover_twd` | REAL | 成交金額 |
 | `pe_ratio`、`pb_ratio`、`dividend_yield` | REAL | 估值（PE/PB 僅約 774～810 筆非空，僅近期快照） |
 
-現況：2022-12-15～2026-12-21（970 日）。P2 預計拆出 `raw_close`／`adj_close`（尚未實作；設計提案見舊 TASK-20261222-002）。
+現況：2022-12-15～2026-12-21（970 日）。TASK-20261226-003（P2 第一階段）已新增獨立新表 `price_observations`（見 §11）承載 raw／adjusted 分離的價格觀測；**舊 `daily_prices` 原樣保留，不刪除、不改寫、不回填，也不把舊 `close` 猜成 raw 或 adjusted**，既有讀取者（模型／回測／CLI）尚未切換到新表。
 
 ## 3. `daily_chips`
 
@@ -121,3 +121,51 @@
 - `ledger/archive_p1_draft_daily_head.json`、`ledger/archive_p1_draft_forward_ledger.jsonl`（已追蹤）：封存 `p1-draft` 原型 250 筆，不列正式前瞻證據。
 - SQLite `forward_ledger_p1_draft`：封存表，不列正式證據。
 - 待匯入（僅在舊工作區未提交）：`ledger/forward_ledger.jsonl`（1,401,901 bytes，sha256 前 16 碼 `a9032eba512cb9c6`）、`ledger/daily_head.json`（299 bytes，`bf615ce06f055a71`）。
+
+## 11. `price_observations`（P2 新增，TASK-20261226-003）
+
+價格觀測表：同一 ticker／日／欄位可同時保存不同口徑（raw／adjusted）、來源與版本；只新增表，不動舊 `daily_prices`。目前**尚無正式資料**，僅以合成 SQLite 測試。
+
+| 欄位 | 型別／預設 | 說明 |
+| --- | --- | --- |
+| `ticker`、`trade_date`、`field`、`basis`、`source`、`data_version` | **PK** | `field` CHECK `open`/`high`/`low`/`close`；`basis` CHECK `raw`/`adjusted` |
+| `value` | REAL（可 NULL） | 缺值／停牌保留 NULL，**不得以 0 代替**；原因放 `quality_flags_json` |
+| `source`、`source_field` | TEXT NOT NULL／DEFAULT `''` | 來源與來源欄名 |
+| `data_version`、`fetched_at` | TEXT NOT NULL | 資料版本、抓取時間（必填） |
+| `adjustment_method` | TEXT NOT NULL DEFAULT `'unknown'` | 例如 `unknown`、`twse_total_return_factor` |
+| `available_at` | TEXT（可 NULL） | 未來時點語義用；現階段可 NULL |
+| `quality_flags_json` | TEXT NOT NULL DEFAULT `'[]'` | 缺值原因／品質標記（JSON 陣列） |
+
+索引：`idx_price_obs_date (trade_date)`、`idx_price_obs_source (source, data_version)`。
+
+存取（`src/tw_gm/db/repository.py`）：
+- `upsert_price_observations(rows)`：只寫新表（`INSERT ... ON CONFLICT ... DO UPDATE`）；先驗證 `field`／`basis` 值域與必填欄位，非法值整批拒絕（`ValueError`）；NaN／None → NULL。
+- `load_price_observations(ticker=None, start_date=None, end_date=None, basis=None, field=None, source=None, data_version=None)`：只讀新表，**不 fallback 到 `daily_prices`**；`basis=None` 時不猜測，回傳所有 basis 並保留 `basis` 欄位，由呼叫者明確篩選。
+
+## 12. `benchmark_series`（P2 新增，TASK-20261226-003）
+
+大盤基準序列（含息報酬指數）儲存表；目前**尚無正式資料**。
+
+| 欄位 | 型別／預設 | 說明 |
+| --- | --- | --- |
+| `series_id`、`trade_date`、`source`、`data_version` | **PK** | 建議 `TAIEX_TOTAL_RETURN`（臺灣證券交易所發行量加權股價報酬指數，含息） |
+| `value` | REAL（可 NULL） | 缺值保留 NULL，不得以 0 代替 |
+| `fetched_at` | TEXT NOT NULL | 抓取時間 |
+| `quality_flags_json` | TEXT NOT NULL DEFAULT `'[]'` | 品質標記 |
+
+索引：`idx_benchmark_series_date (trade_date)`。
+
+- 系列 ID 約定：`TAIEX_TOTAL_RETURN` 只能來自含息報酬指數；**`^TWII`／`TWII`（價格版、不含股利）不得寫入 `benchmark_series`，也不得混入 `TAIEX_TOTAL_RETURN`**（存取層直接拒絕）。
+- `src/tw_gm/db/benchmark.py`（離線、不連網；依 SPEC §3.2「或同風格模組」置於 `db/`，原因見任務 03_DELIVERY）：`parse_benchmark_csv(path, series_id, source, data_version, fetched_at)` 解析正規化 CSV（至少 `trade_date`、`value` 兩欄；`trade_date` 為 `YYYY-MM-DD`；`value` 空白 → NULL，不以 0 代替；缺欄／非法日期／重複日期／非數值 → `BenchmarkCsvError`，不靜默覆蓋）；`upsert_benchmark_series(repo, rows)`、`load_benchmark_series(repo, series_id, ...)`。
+- 正式歷史回補與官方來源核實屬後續任務；本階段不宣稱已接入官方來源。
+
+## 13. coverage 清冊（`twgm-coverage`）
+
+- `src/tw_gm/validation/coverage.py`：`generate_coverage(conn)` 回傳列清單；`twgm-coverage --db <sqlite> --out <csv>`（預設輸出 `reports/coverage.csv`，`reports/` 不進 Git；唯讀開啟本機 DB、不連網、不載入 `.env`）。
+- CSV 欄位固定：`table_name,ticker_or_series,field,first_date,last_date,row_count,non_null_count,coverage_pct,status,note`。
+- 涵蓋表：`daily_prices`（9 欄）、`daily_chips`（8 欄）、`monthly_revenues`（3 欄）、`quarterly_financials`（10 欄）、`price_observations`（依 `ticker, field, basis, source, data_version`；分組資訊寫在 `note`）、`benchmark_series`（依 `series_id, source, data_version`；`TAIEX_TOTAL_RETURN` 缺席時標 `MISSING`）、`macro_series`（依 `series_id`）。
+- `coverage_pct = non_null_count / row_count * 100`（小數 2 位）；`row_count=0` 時留空並在 `note` 說明。
+- `status`：`row_count=0` → `MISSING`；`non_null_count=0` → `EMPTY`；`non_null_count=row_count` → `OK`；其餘 `PARTIAL`。
+- 預設值不是觀測值：`daily_chips.day_trade_ratio`、`daily_chips.gov_bank_est_net` 僅計「非 NULL 且非 0」（schema DEFAULT 0.0 不算），全為預設值時標 `EMPTY`。
+- 舊表欄位（如 `daily_prices` 的價格欄）`note` 標示「舊 daily_prices 未區分 raw/adjusted（basis unknown）」；`macro_series.^TWII` 標示為價格指數、不得替代含息報酬指數。
+- 正式 DB 的實際 `coverage.csv` 尚未產生（待後續資料任務）。

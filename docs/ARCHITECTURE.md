@@ -13,13 +13,14 @@
 
 | 模組 | 職責 |
 | --- | --- |
-| `cli.py` | CLI 入口：sync / run / ledger / backtest / ui |
+| `cli.py` | CLI 入口：sync / run / ledger / backtest / ui / coverage（`twgm-coverage`） |
 | `config.py` | Pydantic 設定載入（支援 `.env`、`TWGM_FINMIND_TOKEN`） |
 | `data/twse_tpex.py` | TWSE／TPEx OpenAPI 與籌碼資料 |
 | `data/finmind_client.py` | FinMind v4 財報與營收（彈性面額股數推估、YTD 現金流還原） |
 | `data/us_macro.py` | Yahoo Finance 美股／台股歷史與台灣總經載入 |
 | `data/pipeline.py` | 兩階段漏斗與增量同步管線 |
-| `db/schema.sql`、`db/repository.py` | SQLite schema（含防改刪 Trigger）與存取層 |
+| `db/benchmark.py` | 基準序列（`TAIEX_TOTAL_RETURN`）正規化 CSV 解析與存取（離線，不連網） |
+| `db/schema.sql`、`db/repository.py` | SQLite schema（含防改刪 Trigger；P2 新增 `price_observations`、`benchmark_series`）與存取層（含價格觀測／基準序列存取） |
 | `model/fundamental.py` | Layer 1 基本面引力、景氣循環股 TTC ROE |
 | `model/momentum_field.py` | Layer 2 淺碟動能移轉場（台美截止時間對齊） |
 | `model/regime.py` | Layer 3 四體制識別 |
@@ -29,6 +30,7 @@
 | `backtest/walk_forward.py` | 滾動回測（`t0+1` 開盤成交、滑價、漂移換手） |
 | `validation/ledger.py` | 正式前瞻帳本 `forward_ledger` 與舊版兼容 |
 | `validation/attribution.py` | 實盤因子 Rank IC 歸因 |
+| `validation/coverage.py` | 逐表逐欄 coverage 清冊（`generate_coverage`、CSV 輸出；`twgm-coverage` CLI 使用） |
 | `app/dashboard.py`、`app/stock_detail.py` | Streamlit 五分頁主儀表板、個股 K 線與決策卡 |
 
 ## 3. 資料流（現況）
@@ -64,7 +66,7 @@ TWSE/TPEx/FinMind/Yahoo → data pipeline → SQLite (data/tw_gm.sqlite)
 - 統一因子 `G / F / Dp / B / T / M`、`E = B(a × F)`；合成前重新橫截面標準化 `Z()`（5/95 截斷、母體標準差、±3、至少 30 檔）。
 - 三榜獨立：20D（10:40:20:30）、60D（30:20:30:20）、長期（85:0:5:10）；金融股 G 專用且僅金融股內部標準化。
 - 市場煞車 `market-risk-v1` 四狀態（100% / 50% / 0% / 50%）映射三環境，用 `stock-research` 匯出的 2022-10-12（0%）與 2022-11-16（50%）固定測試資料驗證（P3）。
-- P2 預計 schema 變更：`daily_prices` 拆 `raw_close`／`adj_close`（舊設計提案傾向價格觀測表方案 B，未核定）；改接加權股價報酬指數；`coverage.csv`；事件／停牌／漲跌停標記；`tw_macro_history.csv` 官方核實。
+- P2 資料地基（TASK-20261226-003 已完成第一階段契約，僅以合成資料驗證）：新增 `price_observations`（raw／adjusted 分離、含來源與版本；舊 `daily_prices` 不動、不猜測舊口徑）、`benchmark_series`（含息報酬指數 `TAIEX_TOTAL_RETURN`，拒絕以 `^TWII` 混充）、`validation/coverage.py` 與 `twgm-coverage` CLI。**尚未執行**：正式 DB migration、正式歷史回補（2012 起）、官方報酬指數來源核實、事件／停牌／漲跌停標記、`tw_macro_history.csv` 官方核實，以及把既有讀取者切換到新表。
 
 ## 6. 工作區流程架構（AI Factory）
 
