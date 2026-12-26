@@ -1,0 +1,98 @@
+# P1_OBSERVATION｜tw-gravity-momentum
+
+P1 前瞻帳本「連續 5 個交易日觀察期」的完成條件、每日盤前執行流程與唯讀審計工具說明。
+
+- 依據：`docs/reference/plan_v4.md` §5（P1 完成條件）、舊 `HANDOFF.md`（2026-12-22）、`AGENTS.md` §4.1、核准 SPEC `TASK-20261226-006`（`ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/02_SPEC.md`）。
+- 更新日：2026-12-26（`TASK-20261226-006`）。
+- **狀態提醒**：截至 2026-12-26，P1 觀察期仍為 **`INCOMPLETE`（1/5 交易日）**。審計工具與本手冊就緒**不等於**觀察期完成；後續每個交易日仍需依本手冊執行與記錄。
+
+## 1. P1 完成條件
+
+1. **連續 5 個交易日**成功寫入（`record_type=decision`），或如實記錄漏跑（`record_type=missed`）；`missed` 日**計入**觀察日。
+2. **重跑不重複**：唯一鍵 `(as_of_date, model_version, horizon_days, ticker)` 不得重複；同一日期不得同時有 `decision` 與 `missed`。
+3. **雜湊鏈驗證通過**：SQLite `forward_ledger` 逐筆鏈（自 64 個 `0` 起）與 JSONL／`daily_head.json` 的筆數與鏈頭一致；`verify_forward_ledger_export.py` 回報 `ok: true`。
+4. 觀察日以 `daily_prices` 的 distinct `trade_date` 作**交易日曆 proxy**：自最早的 ledger 日期起，依交易日順序連續計算，遇第一個缺漏即停止（`streak_days`）。
+5. 全部成立 → `scripts/audit_p1_observation.py` 回報 `status: COMPLETE`（`streak_days >= target_days`，預設 5）；無失敗但未達標 → `INCOMPLETE`；任一鏈／完整性／重複鍵／混合日期／無法讀取問題 → `FAIL`。
+
+## 2. 現況（2026-12-26，canonical `main`，唯讀盤點）
+
+| 項目 | 現況 |
+| --- | --- |
+| `data/tw_gm.sqlite` `forward_ledger` | 690 筆；只有 `as_of_date = 2026-12-22` 一天、`model_version = v2-baseline`、全部 `record_type = decision`（230 檔 × 20/60/252）；無 `missed` |
+| `forward_ledger_outcomes` | 0 筆 |
+| `daily_prices` | 269,780 筆；最新 `trade_date = 2026-12-22` |
+| `ledger/forward_ledger.jsonl`／`ledger/daily_head.json` | 690 行；鏈頭 `8f91a002…88339`；SQLite 與 JSONL 鏈一致 |
+| 觀察進度 | `observed_days: 1`、`streak_days: 1`、`status: INCOMPLETE`（尚缺 4 個交易日） |
+
+- 合併後由 Integrator 在 canonical `main` 實際執行審計，結果寫入 `ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/evidence/P1_OBSERVATION_REPORT.md` 與 `p1_observation_report.json`；本檔數字以該報告為準。
+
+## 3. 每日盤前流程（台北時間 09:00 前）
+
+> 以下為後續每日的標準操作；`TASK-20261226-006` 本身**不執行**任何寫入指令（不跑 `twgm-sync`／`twgm-ledger`）。是否恢復每日執行由後續任務／Owner 決定。
+
+1. **先確認當日資料已同步**
+   - `uv run --no-sync twgm-sync --no-finmind`（是否執行依後續任務／Owner 決定；沒有新資料就不要往下寫 `decision`）。
+   - 確認 `daily_prices` 最新 `trade_date` 已到 T-1（台股資料截止 `<= T-1`；美股資料截止 `< T`，含當日清晨收盤）。
+2. **盤前寫入當日 `decision`**
+   - `uv run --no-sync twgm-ledger`（預設 `decision_date` = 今日台北日期、`model_version=v2-baseline`、`--top-n` 預設全核心池）。
+   - **必須在台北時間 09:00 前完成**；`recorded_at` 須帶 `+08:00` 且早於當日 09:00。
+   - 重跑安全：同一 `(as_of_date, model_version)` 已有紀錄時不會重複寫入（重跑不重複）。
+   - 逾時（09:00 後）或事後**不得**補寫 `decision`（包括以 `--decision-date` 指定過去日期，或使用 `--allow-late`）；請改走第 3 步如實記錄漏跑。
+3. **若當日漏跑：如實記錄 `missed`**
+   - `uv run --no-sync twgm-ledger --missed "<原因>"`（例：`--missed "未在 09:00 前完成寫入"`）。
+   - 寫入一筆 `record_type=missed`、`ticker=__MISSED__`、`horizon_days=0`；該日計入觀察日。若該日已有紀錄則不重複寫入。
+   - 補記過去漏跑日：加 `--decision-date <該交易日>`（仍只寫 `missed`，不是 `decision`）。
+4. **檢查鏈與觀察期狀態**
+   - `uv run --no-sync twgm-ledger --verify`（SQLite 與 JSONL 鏈、筆數／鏈頭一致性）。
+   - `uv run --no-sync python scripts/audit_p1_observation.py`（唯讀審計，見 §4）。`status` 在累積 5 個連續交易日前應為 `INCOMPLETE`，達標為 `COMPLETE`；若為 `FAIL`，依報告 `errors` 回報 Lead／Owner，**不得自行修改或刪除帳本資料**。
+
+## 4. 唯讀審計工具：`scripts/audit_p1_observation.py`
+
+- stdlib-only（不需 `.venv` 也可用系統 Python 3 執行；專案內建議 `uv run --no-sync python ...`）。
+- 唯讀：以 SQLite URI `mode=ro&immutable=1` 開啟 DB、只下 SELECT／PRAGMA 查詢；不寫 DB／JSONL／head、不產生 `-wal`／`-shm`；不連網、不讀 `.env`、不讀舊工作區。
+- 呼叫既有 `scripts/verify_forward_ledger_export.py --jsonl ... --head ...`（子行程、唯讀；規則未改）驗證 JSONL 與 head。
+
+```bash
+uv run --no-sync python scripts/audit_p1_observation.py \
+  --db data/tw_gm.sqlite \
+  --ledger-jsonl ledger/forward_ledger.jsonl \
+  --ledger-head ledger/daily_head.json \
+  --model-version v2-baseline \
+  --target-days 5 \
+  --report-out '/Users/mikechang/Vibe_coding/ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/evidence/p1_observation_report.json'
+```
+
+- 參數預設值即上列路徑與 `v2-baseline`／`5`；`--target-days` 必須 `>= 1`。`--report-out` 可省略；有給時 stdout 與檔案為**同一份** JSON 文字。
+- 退出碼：`0` = 審計完成且 `status` 為 `COMPLETE` 或 `INCOMPLETE`（狀態以報告 `status` 為準）；`1` = `FAIL`（或 `--report-out` 寫入失敗）；`2` = 參數錯誤。
+- 狀態判定：
+  - `FAIL`：DB 無法讀取、`integrity_check` 非 `ok`、SQLite 鏈斷裂、SQLite 與 JSONL 筆數或鏈頭不符、`verify_ok` 為 false、唯一鍵重複（限 `--model-version`）、同一日期同時有 `decision` 與 `missed`。
+  - `COMPLETE`：無上述失敗且 `streak_days >= target_days`。
+  - `INCOMPLETE`：無上述失敗但 `streak_days < target_days`。
+- 報告主要欄位：`status`、`observed_days`、`streak_days`、`decision_days`、`missed_days`、`decision_rows`、`missed_rows`、`ledger_dates`、`decision_dates`、`missed_dates`、`mixed_dates`、`missing_trading_days`、`calendar_start`、`calendar_end`、`data_latest_trade_date`、`calendar_source`（`daily_prices`）、`integrity_check`、`sqlite_rows`、`jsonl_rows`、`sqlite_head_sha256`、`jsonl_chain_head_sha256`、`sqlite_chain_ok`、`verify_ok`、`chains_match`、`duplicate_key_count`、`outcomes_rows`、`outcomes_by_status`、`notes`、`errors`（另有 `checked_at`（`+08:00`）、`target_days`、`empty_ledger`、`verify_errors`、`duplicate_keys`、`decision_rows_by_date`、`missed_rows_by_date`、`trading_dates_in_range` 等輔助欄位）。
+- `streak_days`：自 `calendar_start`（最早 ledger 日期）起，依 `daily_prices` 交易日順序連續有 `decision` 或 `missed` 的天數，遇第一個缺漏即停；若 `calendar_start` 不在交易日範圍內（例如 ledger 日期晚於資料最新日、或無資料），`streak_days = 0` 並在 `notes` 說明。
+
+## 5. `--allow-late` 禁用警告
+
+- `twgm-ledger --allow-late` 會**跳過 09:00 盤前檢查**，**僅供測試／演練**。
+- **不得用於正式觀察期**：以 `--allow-late` 寫入的紀錄不是合格的盤前前瞻紀錄，不得冒充正式觀察日。正式觀察期寫入必須在台北時間 09:00 前完成；逾時請以 `--missed` 如實記錄。
+
+## 6. 先同步新資料提醒
+
+- canonical `data/tw_gm.sqlite` 的 `daily_prices` 最新交易日目前為 **2026-12-22**。要繼續 **2026-12-23（含）之後**的交易日，**必須先同步新資料**（`twgm-sync`；是否執行由後續任務／Owner 決定）。
+- 審計只以現有 `daily_prices` 判定交易日曆：`data_latest_trade_date` 會明示資料最新日；若資料落後，`notes` 會出現 `calendar_limit`（日曆 proxy 只到資料最新日，之後交易日未知）或 `data_stale`（資料最新日早於 `calendar_end`）。
+- 若 ledger 日期晚於資料最新日，`streak_days` 會是 0（無法確認該日是否為交易日），**不得**視為已完成；未同步不會被誤判為完成。
+
+## 7. 已知限制與待決
+
+- **交易日曆 proxy**：只用 `daily_prices` 的 distinct `trade_date`，沒有外部交易日曆；資料同步落後時無法得知其後交易日。
+- **`mode=ro&immutable=1` 不讀非空 `-wal`**：審計請在寫入者結束後執行（`twgm-ledger` 結束時會關閉連線並 checkpoint）。若 DB 旁有非空 `-wal` 或 `-shm`，報告 `notes` 會標 `wal_present`／`shm_present`，此時結果可能未含 WAL 內容。
+- **空帳本**：`forward_ledger` 0 筆且 JSONL／head 無資料時視為「尚未開始」：`empty_ledger: true`、`verify_ok: true`、`status: INCOMPLETE`；既有驗證器對空檔的原始錯誤（`jsonl_missing`／`jsonl_empty`／`head_missing`）保留在 `verify_errors`。
+- **已知跨任務問題（未修改，已回報 Lead／Owner）**：`tw_gm.validation.ledger.record_missed_forward_run` 寫入的 `v2-baseline` missed 紀錄 `composite_score` 為 `NULL`，而既有 `scripts/verify_forward_ledger_export.py` 對所有 `v2-baseline` 紀錄要求 `composite_score` 為有限數值。因此實際寫入一筆 `missed` 後，審計會因 `verify_ok: false`（`v2_baseline_composite_score_invalid`）判為 `FAIL`，直到該不一致由另案處理。正式觀察期若需要 `missed`，請先回報 Lead。
+- 審計工具與測試通過**不等於** P1 觀察期完成，也不代表策略有效；目前狀態如實為 `INCOMPLETE`（1/5 日）。
+
+## 8. 相關檔案
+
+- 核准 SPEC：`ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/02_SPEC.md`
+- 審計工具與測試：`scripts/audit_p1_observation.py`、`tests/test_audit_p1_observation.py`
+- 既有驗證器（規則未改）：`scripts/verify_forward_ledger_export.py`
+- 驗證與進度文件：`docs/VALIDATION.md`、`docs/ROADMAP.md`、`MEMORY.md`

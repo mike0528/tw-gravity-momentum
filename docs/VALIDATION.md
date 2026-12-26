@@ -1,15 +1,15 @@
 # VALIDATION｜tw-gravity-momentum
 
-整理自 `docs/reference/plan_v4.md` §4（2026-12-21）、舊 `HANDOFF.md`（2026-12-22）與已合併／進行中任務（`TASK-20261226-002`～`005`）的交付證據。
+整理自 `docs/reference/plan_v4.md` §4（2026-12-21）、舊 `HANDOFF.md`（2026-12-22）與已合併／進行中任務（`TASK-20261226-002`～`006`）的交付證據。
 
 ## 1. 目前驗證狀態（2026-12-26）
 
 | 維度 | 狀態 | 說明 |
 | --- | --- | --- |
-| 程式 | **PASS（測試，任務 worktree）** | 2026-12-26 任務 worktree（Python 3.12.14，`uv run --no-sync pytest -v`）：107 項既有＋25 項新增（TASK-20261226-005）全數通過（132 passed）。`TASK-20261226-002`（驗證器 24 項）、`003`（P2 第一階段 37 項）與 `004`（受控匯入 24 項）已合併；P2 新表、coverage 與 DB 還原僅以合成資料測試。canonical 主線 checkout 未另建 `.venv` 重跑。 |
-| 資料 | **LIMITED** | P1 正式匯出檔（JSONL + head）已唯讀驗證通過（`ok: true`、690 行、`head_matches: true`、0 errors），並於合併後由 Integrator 匯入 canonical 本機 `ledger/`（不進 Git；基線 manifest `ledger/formal_ledger_baseline.json` 進 Git）。`TASK-20261226-005` 提供受控 DB 還原／遷移工具（唯讀備份舊 DB、integrity、套用 `price_observations`／`benchmark_series`、P1 SQLite 鏈與 JSONL 一致才原子放置）；**實際還原 canonical `data/tw_gm.sqlite` 與實測 `reports/coverage.csv` 待合併後由 Integrator 執行（目前 NOT RUN）**。外部歷史回補、官方報酬指數接入、舊 `daily_prices` 口徑修正與資料補齊**均未做**；`daily_prices` 覆蓋 2022-12 起、多項欄位缺漏、價格口徑混寫、`^TWII` 不含息、總經 CSV 未逐筆核實（舊環境 2026-12-21 實測）。 |
+| 程式 | **PASS（測試，任務 worktree）** | 2026-12-26 任務 worktree（Python 3.12.14，`uv run --no-sync pytest -v`）：`TASK-20261226-005` 107 項既有＋26 項新增全數通過（133 passed）；`TASK-20261226-006` 新增 40 項審計測試全數通過（173 passed＝133 既有＋40 新增）。`TASK-20261226-002`（驗證器 24 項）、`003`（P2 第一階段 37 項）、`004`（受控匯入 24 項）與 `005` 已合併；P2 新表、coverage、DB 還原與 P1 觀察期審計僅以合成資料測試（canonical 實際還原／coverage 已於 005 合併後由 Integrator 執行；006 合併後審計尚未執行）。canonical 主線 checkout 未另建 `.venv`（005 合併後曾以 worktree `.venv` 在 canonical `main` 跑 `133 passed`）。 |
+| 資料 | **LIMITED** | P1 正式匯出檔（JSONL + head）已唯讀驗證通過（`ok: true`、690 行、`head_matches: true`、0 errors），並於合併後由 Integrator 匯入 canonical 本機 `ledger/`（不進 Git；基線 manifest `ledger/formal_ledger_baseline.json` 進 Git）。`TASK-20261226-005` 合併後已由 Integrator 受控還原 canonical `data/tw_gm.sqlite`（`integrity_check: ok`、`price_observations`／`benchmark_series` 新表存在且為空、`forward_ledger` 690 筆、`chains_match: true`、`outcomes_rows: 0`）並實測 `reports/coverage.csv`（9,469 列）。`TASK-20261226-006` 提供唯讀觀察期審計工具；依 2026-12-26 現況 **P1 觀察期為 `INCOMPLETE`（`observed_days: 1`、`streak_days: 1`，僅 `2026-12-22` 一天）**，合併後實際審計由 Integrator 執行（目前 NOT RUN）。外部歷史回補、官方報酬指數接入、舊 `daily_prices` 口徑修正與資料補齊**均未做**；`daily_prices` 覆蓋 2022-12 起、多項欄位缺漏、價格口徑混寫、`^TWII` 不含息、總經 CSV 未逐筆核實（舊環境 2026-12-21 實測）。 |
 | 模型 | **NOT VERIFIED** | v4 模型（`G/F/Dp/B/T/M/E`）尚未實作；現為 v2-baseline。 |
-| 策略 | **NOT VERIFIED** | 尚未凍結門檻與 v4 規格；無正式前瞻證據（P1 連續 5 交易日觀察期未確認完成）、無獨立盲測。所有分數標「實驗分數｜未通過驗證」。 |
+| 策略 | **NOT VERIFIED** | 尚未凍結門檻與 v4 規格；無正式前瞻證據（P1 連續 5 交易日觀察期如實為 `INCOMPLETE`（1/5 日））、無獨立盲測。所有分數標「實驗分數｜未通過驗證」。 |
 
 > 程式或資料局部通過不等於策略有效；策略未驗證也不是程式失敗。四維分開回報。
 
@@ -17,10 +17,11 @@
 
 - 首筆正式 `v2-baseline` 紀錄：2026-12-22 08:04 +08:00，690 筆 = 230 檔 × 20/60/252；寫入時 `twgm-ledger --verify` 回報 `chains_match: True`（來源：舊 HANDOFF）。
 - 封存 `p1-draft` 250 筆與 legacy 120 筆不列正式前瞻證據。
-- P1 完成條件：連續 5 個交易日成功或如實記漏跑、重跑不重複、雜湊鏈驗證通過。**尚未確認完成**。
+- P1 完成條件：連續 5 個交易日成功或如實記漏跑、重跑不重複、雜湊鏈驗證通過。**目前如實為 `INCOMPLETE`（`observed_days: 1`、`streak_days: 1`，僅 `2026-12-22` 一天、690 筆、`outcomes_rows: 0`）；尚缺 4 個交易日**，且 `daily_prices` 最新交易日停在 `2026-12-22`，需先同步新資料才能繼續（見 `docs/P1_OBSERVATION.md`）。
 - 匯出檔唯讀驗證（`TASK-20261226-002`）：`forward_ledger.jsonl` 690 行／1,401,901 bytes、`daily_head.json` 299 bytes；`ok: true`、`error_count: 0`、`head_matches: true`、`unique_key_count: 690`、`duplicate_key_count: 0`、`chain_head_sha256 = 8f91a002e4f3fad8b3c6bbfc1b29bbed5ba6c90ee7d03ab72401c3fc09688339`。摘要見 `ai-factory/tasks/tw-gravity-momentum/TASK-20261226-002/evidence/verification_summary.json`。
 - 受控匯入（`TASK-20261226-004`）：`scripts/import_forward_ledger_export.py`（stdlib-only；先比對 `ledger/formal_ledger_baseline.json`、呼叫既有驗證器、拒絕覆寫、暫存檔＋原子 rename）把兩檔匯入 canonical 本機 `ledger/`；資料檔 `.gitignore` 排除、不進 Git／交接包；合併後已由 Integrator 在 canonical `main` 執行實際匯入與重新驗證（SPEC §3.4）。
-- DB 還原／遷移（`TASK-20261226-005`）：`scripts/restore_p2_database.py`（stdlib-only；以唯讀 SQLite URI `mode=ro&immutable=1`＋`Connection.backup()` 快照舊 DB 至暫存檔——來源有非空 `-wal` 時改以位元組複本在暫存位置還原，避免在舊工作區產生 `-shm`／`-wal`；`PRAGMA integrity_check` 須為 `ok`；套用 `schema.sql` 新增 `price_observations`／`benchmark_series`；`forward_ledger` 依 `rowid` 逐筆驗鏈並呼叫既有 `scripts/verify_forward_ledger_export.py` 比對 JSONL 筆數與鏈頭，`chains_match` 為真才通過；目的地已存在即拒絕覆寫；暫存檔 checkpoint／切回 DELETE journal mode 後原子放置；任何失敗清除暫存檔且不建立目的地）。合成資料測試 25 項。**尚未對舊 DB 或 canonical `data/tw_gm.sqlite` 實際執行**（SPEC §3.2 由合併後 Integrator 執行；SQLite `forward_ledger` 表還原結果以任務 evidence 為準）。
+- DB 還原／遷移（`TASK-20261226-005`）：`scripts/restore_p2_database.py`（stdlib-only；以唯讀 SQLite URI `mode=ro&immutable=1`＋`Connection.backup()` 快照舊 DB 至暫存檔——來源有非空 `-wal` 時改以位元組複本在暫存位置還原，避免在舊工作區產生 `-shm`／`-wal`；`PRAGMA integrity_check` 須為 `ok`；套用 `schema.sql` 新增 `price_observations`／`benchmark_series`；`forward_ledger` 依 `rowid` 逐筆驗鏈並呼叫既有 `scripts/verify_forward_ledger_export.py` 比對 JSONL 筆數與鏈頭，`chains_match` 為真才通過；目的地已存在即拒絕覆寫；暫存檔 checkpoint／切回 DELETE journal mode 後原子放置；任何失敗清除暫存檔且不建立目的地）。合成資料測試 26 項。合併（merge `cc0d3e6`）後已由 Integrator 在 canonical `main` 實際執行：`ok: true`、`integrity_check: ok`、`schema_applied: true`、`p1_ledger.chains_match: true`、`sqlite_rows: 690`、`sqlite_head_sha256 == 8f91a002…88339`、`outcomes_rows: 0`、`errors: []`；`reports/coverage.csv` 9,469 列（OK 6,429／PARTIAL 1,858／EMPTY 673／MISSING 509）。詳見任務 005 `evidence/DB_MIGRATION_REPORT.md`。
+- P1 觀察期唯讀審計（`TASK-20261226-006`）：`scripts/audit_p1_observation.py`（stdlib-only；唯讀 SQLite URI `mode=ro&immutable=1`、`PRAGMA integrity_check`、`forward_ledger` 依 `rowid` 逐筆驗 SQLite 鏈、以 SQL 檢查 `--model-version` 的唯一鍵重複、`forward_ledger_outcomes` 筆數與各 `status`、呼叫既有 `scripts/verify_forward_ledger_export.py` 比對 JSONL／head、`decision`／`missed`／`mixed` 日期、以 `daily_prices` distinct `trade_date` 作交易日曆 proxy 計算 `missing_trading_days` 與 `streak_days`、狀態 `COMPLETE`／`INCOMPLETE`／`FAIL`；不寫入任何資料、不產生 sidecar）。合成資料測試 40 項（正向＋負向／邊界）。每日執行手冊 `docs/P1_OBSERVATION.md`（完成條件、09:00 前盤前流程、`--missed` 用法、`--allow-late` 禁用警告、先同步新資料提醒）。**尚未對 canonical `data/tw_gm.sqlite` 實際執行**（SPEC §3.3 由合併後 Integrator 執行，目前 NOT RUN）；依現況如實預期 `status: INCOMPLETE`（1/5 日）。**已知跨任務不一致（未修改、待 Lead／Owner 決定）**：`record_missed_forward_run` 的 `v2-baseline` missed 紀錄 `composite_score` 為 `NULL`，既有驗證器要求 `v2-baseline` 的 `composite_score` 為有限數值，實際寫入 `missed` 後審計會判 `FAIL`。
 
 ## 3. v4 驗證規格（P4 執行前預登記）
 
@@ -75,5 +76,6 @@
 - `TASK-20261226-002`：`scripts/verify_forward_ledger_export.py`＋`tests/test_verify_forward_ledger_export.py`（24 項，合成資料）已合併 `main`（merge `5bd1694`）；對舊工作區匯出檔唯讀驗證通過（見 §2）。
 - `TASK-20261226-003`：P2 第一階段（`price_observations`、`benchmark_series`、`benchmark.py`、`twgm-coverage`）＋37 項合成測試已合併 `main`（merge `da0f660`）；正式資料回補／migration 未執行。
 - `TASK-20261226-004`：`scripts/import_forward_ledger_export.py`、`ledger/formal_ledger_baseline.json`、`tests/test_import_forward_ledger_export.py`（24 項，合成資料）；worktree `uv run --no-sync pytest -v` → 107 passed（83 既有＋24 新增），退出碼 0。已合併 `main`（merge `e555bd2`）；合併後由 Integrator 完成 canonical 匯入與重新驗證。詳見任務 `evidence/TEST_REPORT.md`。
-- `TASK-20261226-005`：`scripts/restore_p2_database.py`、`tests/test_restore_p2_database.py`（25 項，合成資料；正向＋負向／邊界，覆蓋 AC-1～AC-3）；worktree `uv run --no-sync pytest -v` → 132 passed（107 既有＋25 新增），退出碼 0。實際還原舊 DB 與 `twgm-coverage` 實測屬合併後 Integrator 步驟（目前 **NOT RUN**）；外部回補、官方報酬指數、模型／策略仍 NOT RUN／NOT VERIFIED。詳見任務 `evidence/TEST_REPORT.md`。
-- 尚未執行的正式步驟：合併後在 canonical `main` 的實際 DB 還原／遷移與 coverage 實測（`TASK-20261226-005` AC-6，由 Integrator 執行）；P2 第二階段-B 外部歷史回補與官方報酬指數接入；P1 連續 5 交易日觀察期核實；模型／策略驗證。
+- `TASK-20261226-005`：`scripts/restore_p2_database.py`、`tests/test_restore_p2_database.py`（26 項，合成資料；正向＋負向／邊界，覆蓋 AC-1～AC-3）；worktree `uv run --no-sync pytest -v` → 133 passed（107 既有＋26 新增），退出碼 0。已合併 `main`（merge `cc0d3e6`）；合併後由 Integrator 完成 canonical 實際還原、`twgm-coverage` 實測與合併後 `pytest -q`（133 passed）。詳見任務 `evidence/TEST_REPORT.md` 與 `evidence/DB_MIGRATION_REPORT.md`。
+- `TASK-20261226-006`：`scripts/audit_p1_observation.py`、`tests/test_audit_p1_observation.py`（40 項，合成資料；正向／契約 14 項＋負向／邊界 26 項，覆蓋 AC-1～AC-3）；worktree `uv run --no-sync pytest -v` → 173 passed（133 既有＋40 新增），退出碼 0。`docs/P1_OBSERVATION.md` 新增；`MEMORY.md`、`docs/ROADMAP.md`、`docs/VALIDATION.md` 更新（並更正 005 測試數誤植：25 項／132 passed → 26 項／133 passed）。合併後在 canonical `main` 的實際審計屬 Integrator 步驟（目前 **NOT RUN**）；P1 觀察期如實仍為 `INCOMPLETE`（1/5 日）；模型／策略 NOT VERIFIED。詳見任務 `evidence/TEST_REPORT.md`。
+- 尚未執行的正式步驟：合併後在 canonical `main` 的實際 P1 觀察期審計（`TASK-20261226-006` AC-6，由 Integrator 執行）；P2 第二階段-B 外部歷史回補與官方報酬指數接入；P1 後續交易日每日執行（需先同步新資料）；模型／策略驗證。
