@@ -8,6 +8,10 @@ data/*.sqlite-shm
 data/*.sqlite-wal
 reports/
 config/local_*.yaml
+# Formal P1 forward-ledger export data files: local only (imported by
+# scripts/import_forward_ledger_export.py); never committed or handed off.
+ledger/forward_ledger.jsonl
+ledger/daily_head.json
 .agents/
 .claude/
 .DS_Store

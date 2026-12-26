@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "source": "legacy_workspace_forward_ledger_export",
+  "jsonl": {
+    "file": "forward_ledger.jsonl",
+    "bytes": 1401901,
+    "sha256": "a9032eba512cb9c6515ebc5e27a1c70530cd1b52c45735f149e615d92ea817a5",
+    "lines": 690
+  },
+  "head": {
+    "file": "daily_head.json",
+    "bytes": 299,
+    "sha256": "bf615ce06f055a71bb1998734e727ca77933332ba926d294b4b147538fb18a0e"
+  },
+  "chain": {
+    "head_sha256": "8f91a002e4f3fad8b3c6bbfc1b29bbed5ba6c90ee7d03ab72401c3fc09688339",
+    "unique_key_count": 690,
+    "duplicate_key_count": 0
+  },
+  "as_of_date": "2026-12-22",
+  "model_version": "v2-baseline",
+  "horizons": {
+    "20": 230,
+    "60": 230,
+    "252": 230
+  },
+  "record_type_counts": {
+    "decision": 690
+  }
+}
