@@ -1,6 +1,6 @@
 # DATA_DICTIONARY｜tw-gravity-momentum
 
-依據：`src/tw_gm/db/schema.sql`（追蹤版本，2026-12-21 `d3a2f37`；TASK-20261226-003 新增 `price_observations`、`benchmark_series` 兩表，舊表定義未改）與舊 `HANDOFF.md`（2026-12-22）、`plan_v4.md` §3 的實測摘要。本文件只列 schema 定義與交接記載的資料現況；**新 repo 於 2026-12-26 onboarding 時沒有 `data/tw_gm.sqlite`，未重新量測筆數**。新表目前僅以合成資料測試，正式 DB 尚未套用、尚未回補（見 §11～§13）。
+依據：`src/tw_gm/db/schema.sql`（追蹤版本，2026-12-21 `d3a2f37`；TASK-20261226-003 新增 `price_observations`、`benchmark_series` 兩表，舊表定義未改）與舊 `HANDOFF.md`（2026-12-22）、`plan_v4.md` §3 的實測摘要。本文件只列 schema 定義與交接記載的資料現況；**新 repo 於 2026-12-26 onboarding 時沒有 `data/tw_gm.sqlite`，未重新量測筆數**。新表目前僅以合成資料測試；正式 DB 由合併後 Integrator 以 `scripts/restore_p2_database.py` 還原舊 DB 副本並套用新表（TASK-20261226-005；本機 `data/tw_gm.sqlite`、不進 Git），**尚未回補**（見 §11～§13）。
 
 符號：PK = 主鍵；NOT NULL 表示必填；「現況」為舊環境 2026-12-21/22 量測，非本 repo 重測。
 
@@ -110,7 +110,7 @@
 | `previous_sha256`、`entry_sha256` | TEXT NOT NULL | 雜湊鏈 |
 | **UNIQUE** | `(as_of_date, model_version, horizon_days, ticker)` | 唯一鍵 |
 
-索引：`(as_of_date, model_version, horizon_days)`。Trigger：`trg_fwd_ledger_no_update`、`trg_fwd_ledger_no_delete`。鏡像：`ledger/forward_ledger.jsonl`、`ledger/daily_head.json`（本機資料檔，`.gitignore` 排除、不進 Git／交接包；以 `scripts/import_forward_ledger_export.py` 受控匯入，基線見 `ledger/formal_ledger_baseline.json`；合併後由 Integrator 在 canonical `ledger/` 執行匯入；SQLite DB 未匯入）。
+索引：`(as_of_date, model_version, horizon_days)`。Trigger：`trg_fwd_ledger_no_update`、`trg_fwd_ledger_no_delete`。鏡像：`ledger/forward_ledger.jsonl`、`ledger/daily_head.json`（本機資料檔，`.gitignore` 排除、不進 Git／交接包；以 `scripts/import_forward_ledger_export.py` 受控匯入，基線見 `ledger/formal_ledger_baseline.json`；合併後由 Integrator 在 canonical `ledger/` 執行匯入）。SQLite 表還原由 `scripts/restore_p2_database.py`（TASK-20261226-005）以唯讀備份舊 DB 並逐筆驗證 `previous_sha256`／`entry_sha256` 鏈與 canonical JSONL 一致；合併後由 Integrator 執行，結果記於任務 evidence。
 
 ## 9. `forward_ledger_outcomes`
 
@@ -120,11 +120,11 @@
 
 - `ledger/archive_p1_draft_daily_head.json`、`ledger/archive_p1_draft_forward_ledger.jsonl`（已追蹤）：封存 `p1-draft` 原型 250 筆，不列正式前瞻證據。
 - SQLite `forward_ledger_p1_draft`：封存表，不列正式證據。
-- 正式匯出檔（僅在舊工作區未提交；已由 `TASK-20261226-002` 唯讀驗證：`ok: true`、690 行、`head_matches: true`、0 errors）：`ledger/forward_ledger.jsonl`（1,401,901 bytes、690 行、sha256 `a9032eba512cb9c6…`）、`ledger/daily_head.json`（299 bytes、sha256 `bf615ce06f055a71…`）。完整數值（sha256、bytes、鏈頭、唯一鍵數、維度筆數）記於 `ledger/formal_ledger_baseline.json`（進 Git）；`TASK-20261226-004` 新增 `scripts/import_forward_ledger_export.py` 受控匯入（先比對基線、呼叫驗證器、拒絕覆寫、暫存＋原子 rename）。合併後兩檔位於 canonical `ledger/`（`.gitignore` 排除、不進 Git）；SQLite `forward_ledger` 表未還原、DB 未匯入。
+- 正式匯出檔（僅在舊工作區未提交；已由 `TASK-20261226-002` 唯讀驗證：`ok: true`、690 行、`head_matches: true`、0 errors）：`ledger/forward_ledger.jsonl`（1,401,901 bytes、690 行、sha256 `a9032eba512cb9c6…`）、`ledger/daily_head.json`（299 bytes、sha256 `bf615ce06f055a71…`）。完整數值（sha256、bytes、鏈頭、唯一鍵數、維度筆數）記於 `ledger/formal_ledger_baseline.json`（進 Git）；`TASK-20261226-004` 新增 `scripts/import_forward_ledger_export.py` 受控匯入（先比對基線、呼叫驗證器、拒絕覆寫、暫存＋原子 rename）。合併後兩檔位於 canonical `ledger/`（`.gitignore` 排除、不進 Git）。`TASK-20261226-005` 新增 `scripts/restore_p2_database.py`：唯讀快照舊 DB 至暫存檔（不改來源）、`integrity_check`、套用 `schema.sql` 新增表、比對 `forward_ledger` SQLite 鏈與 canonical JSONL／head、拒絕覆寫、原子放置；合併後由 Integrator 在 canonical `main` 執行，SQLite 還原結果以任務 evidence 為準。
 
 ## 11. `price_observations`（P2 新增，TASK-20261226-003）
 
-價格觀測表：同一 ticker／日／欄位可同時保存不同口徑（raw／adjusted）、來源與版本；只新增表，不動舊 `daily_prices`。目前**尚無正式資料**，僅以合成 SQLite 測試。
+價格觀測表：同一 ticker／日／欄位可同時保存不同口徑（raw／adjusted）、來源與版本；只新增表，不動舊 `daily_prices`。目前**尚無正式資料**（僅以合成 SQLite 測試）；`TASK-20261226-005` 還原流程套用 `schema.sql` 後表存在但為空，外部回補未做。
 
 | 欄位 | 型別／預設 | 說明 |
 | --- | --- | --- |
@@ -144,7 +144,7 @@
 
 ## 12. `benchmark_series`（P2 新增，TASK-20261226-003）
 
-大盤基準序列（含息報酬指數）儲存表；目前**尚無正式資料**。
+大盤基準序列（含息報酬指數）儲存表；目前**尚無正式資料**（`TASK-20261226-005` 還原流程套用 schema 後表存在但為空；官方報酬指數未接入）。
 
 | 欄位 | 型別／預設 | 說明 |
 | --- | --- | --- |
@@ -168,4 +168,4 @@
 - `status`：`row_count=0` → `MISSING`；`non_null_count=0` → `EMPTY`；`non_null_count=row_count` → `OK`；其餘 `PARTIAL`。
 - 預設值不是觀測值：`daily_chips.day_trade_ratio`、`daily_chips.gov_bank_est_net` 僅計「非 NULL 且非 0」（schema DEFAULT 0.0 不算），全為預設值時標 `EMPTY`。
 - 舊表欄位（如 `daily_prices` 的價格欄）`note` 標示「舊 daily_prices 未區分 raw/adjusted（basis unknown）」；`macro_series.^TWII` 標示為價格指數、不得替代含息報酬指數。
-- 正式 DB 的實際 `coverage.csv` 尚未產生（待後續資料任務）。
+- 正式 DB 的實際 `coverage.csv` 尚未產生：合併後由 Integrator 以 `twgm-coverage --db data/tw_gm.sqlite --out reports/coverage.csv` 對還原後的 canonical 本機 DB 執行（TASK-20261226-005 SPEC §3.2），摘要記於任務 evidence；`reports/` 不進 Git。
