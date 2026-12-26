@@ -14,6 +14,11 @@ from tw_gm.data.pipeline import DataPipeline
 from tw_gm.db.repository import MarketRepository
 from tw_gm.model.engine import GravityMomentumEngine
 from tw_gm.validation.attribution import analyze_live_attribution
+from tw_gm.validation.coverage import (
+    collect_coverage,
+    summarize_coverage,
+    write_coverage_csv,
+)
 from tw_gm.validation.ledger import (
     DEFAULT_MODEL_VERSION,
     TAIPEI,
@@ -224,3 +229,45 @@ def cmd_ledger() -> None:
 def cmd_ui() -> None:
     app_path = Path(__file__).resolve().parent / "app" / "dashboard.py"
     subprocess.run([sys.executable, "-m", "streamlit", "run", str(app_path)], check=False)
+
+
+DEFAULT_COVERAGE_OUT = "reports/coverage.csv"
+
+
+def run_coverage(argv: list[str] | None = None) -> int:
+    """Offline coverage inventory of a local SQLite DB -> CSV (fixed columns).
+
+    Only reads the given local DB file (SQLite read-only URI); no network access,
+    no config/.env loading, no DB writes.
+    """
+    parser = argparse.ArgumentParser(
+        prog="twgm-coverage",
+        description="Generate a per-table/per-field coverage inventory CSV from a local SQLite database (offline, read-only).",
+    )
+    parser.add_argument("--db", required=True, help="Path to the local SQLite database file (opened read-only).")
+    parser.add_argument(
+        "--out",
+        default=DEFAULT_COVERAGE_OUT,
+        help=f"Output CSV path (default: {DEFAULT_COVERAGE_OUT}; reports/ is not tracked by git).",
+    )
+    args = parser.parse_args(argv)
+
+    db_path = Path(args.db).expanduser()
+    if not db_path.is_file():
+        print(f"Database not found: {db_path}", file=sys.stderr)
+        return 2
+    rows = collect_coverage(db_path)
+    out_path = write_coverage_csv(rows, Path(args.out).expanduser())
+
+    print("=== Coverage Report ===")
+    print(f"  db:  {db_path}")
+    print(f"  out: {out_path} ({len(rows)} rows)")
+    for table, counts in summarize_coverage(rows).items():
+        parts = ", ".join(f"{k}={v}" for k, v in counts.items() if v)
+        print(f"  {table}: {parts or 'no rows'}")
+    return 0
+
+
+def cmd_coverage() -> None:
+    """Entrypoint for the ``twgm-coverage`` console script."""
+    sys.exit(run_coverage())
