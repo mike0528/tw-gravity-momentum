@@ -239,7 +239,7 @@
   ```
 
   （若 canonical 無 `.venv`，可用 `UV_PROJECT_ENVIRONMENT=<worktree>/.venv uv run --no-sync python ...`，如實記錄於 evidence。）
-- **本 worktree 未寫入 canonical DB**：上述實際回補為合併後 Integrator 步驟（目前 **NOT RUN**）。Executor 僅以唯讀 HTTP 查證（2026-12-27）並在暫存 DB 做過煙霧測試（已刪除，不進 Git／evidence）。
+- **實際回補已完成（合併後）**：`TASK-20261226-007` 合併（merge `89af35b`）後由 Integrator 在 canonical `main` 執行：`benchmark_series` 5,902 列（`2003-01-02`～`2026-12-24`）、`price_observations` 試點 1,428 列（3 檔 × 60 交易日，`2026-09-24`～`2026-12-22`）；詳見任務 `evidence/DATA_BACKFILL_REPORT.md`。Executor 僅以唯讀 HTTP 查證（2026-12-27）並在暫存 DB 做過煙霧測試（已刪除，不進 Git／evidence）。
 - 全量 250 檔 × 2012–2026 回補**不在本任務**（後續 P2 第二階段-C）；`daily_prices` 舊口徑未修正；模型／策略仍 **NOT VERIFIED**。
 
 ## 6. 未核實／UNKNOWN 清單（誠實列示）

@@ -14,7 +14,7 @@ P1 前瞻帳本「連續 5 個交易日觀察期」的完成條件、每日盤�
 4. 觀察日以 `daily_prices` 的 distinct `trade_date` 作**交易日曆 proxy**：自最早的 ledger 日期起，依交易日順序連續計算，遇第一個缺漏即停止（`streak_days`）。
 5. 全部成立 → `scripts/audit_p1_observation.py` 回報 `status: COMPLETE`（`streak_days >= target_days`，預設 5）；無失敗但未達標 → `INCOMPLETE`；任一鏈／完整性／重複鍵／混合日期／無法讀取問題 → `FAIL`。
 
-## 2. 現況（2026-12-26，canonical `main`，唯讀盤點）
+## 2. 現況（2026-12-27，canonical `main`，唯讀盤點）
 
 | 項目 | 現況 |
 | --- | --- |
@@ -24,7 +24,7 @@ P1 前瞻帳本「連續 5 個交易日觀察期」的完成條件、每日盤�
 | `ledger/forward_ledger.jsonl`／`ledger/daily_head.json` | 690 行；鏈頭 `8f91a002…88339`；SQLite 與 JSONL 鏈一致 |
 | 觀察進度 | `observed_days: 1`、`streak_days: 1`、`status: INCOMPLETE`（尚缺 4 個交易日） |
 
-- 合併後由 Integrator 在 canonical `main` 實際執行審計，結果寫入 `ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/evidence/P1_OBSERVATION_REPORT.md` 與 `p1_observation_report.json`；本檔數字以該報告為準。
+- 合併後由 Integrator 在 canonical `main` 實際執行審計，結果寫入 `ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/evidence/P1_OBSERVATION_REPORT.md` 與 `p1_observation_report.json`；本檔數字以該報告為準。`TASK-20261227-008` 合併後（merge `bae2388`）再次唯讀審計結果相同：`status: INCOMPLETE`、`observed_days: 1`、`streak_days: 1`、`sqlite_rows: 690`、`chains_match: true`、`errors: []`（見 `TASK-20261227-008/evidence/p1_observation_report_after_fix.json`）。
 
 ## 3. 每日盤前流程（台北時間 09:00 前）
 
