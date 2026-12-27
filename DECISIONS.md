@@ -12,7 +12,7 @@
 | D-004 | 採方案 A 接手：保留舊專案，在新位置透過 Git 取得原程式與已提交歷史；未提交成果另行盤點，再由 Owner 逐項決定 | Owner 核准（「1. A」）；2026-12-26 |
 | D-005 | 新主線開發走 `ai-factory` 五站流程（OpenCode V2；Lead 為預設入口；Owner 平常只與 Lead 互動，可進入任一工作站） | Owner 核准架構建議；2026-12-26 |
 | D-006 | 容許研究性質自主實驗（L1），限 `experiments/`、合成或核准資料，不影響正式產品／資料／帳本，不付費、不碰受限 holdout，長時間高資源另核准 | 同上 |
-| D-007 | 新 repo 暫不設定／不 push GitHub remote；是否重設由 Owner 後續決定 | 待決事項，現況為「未設定」 |
+| D-007 | 新主線已設定 GitHub remote `origin` = `https://github.com/mike0528/tw-gravity-momentum.git`；Owner 2026-12-26 核准 push，`main` 曾 fast-forward 至 `cc0d3e6`；後續 commits（`1276148`、`89af35b` 等，含 `TASK-20261226-006`／`007`）尚未 push，需另行核准 | Owner 2026-12-26 核准 push；狀態更新見 `TASK-20261227-008`（2026-12-27，原記載「未設定 remote／未 push」已過時） |
 | D-008 | 舊 P1 正式前瞻帳本（`forward_ledger.jsonl` + `daily_head.json`）以受控任務分兩步處理：先唯讀驗證（不寫入、不匯入），驗證通過後再開遷移任務，以「只新增、不覆寫、可回溯」方式匯入新主線 | Owner 2026-12-26 回覆：「2. 同意以受控任務匯入新主線，以維持前瞻觀察連續性。」「3. 以你的建議進行」 |
 | D-009 | 同意 v4 作為 P2 以後規劃依據；各階段實作以任務核准 SPEC 為準 | Owner 2026-12-26 回覆（同上） |
 
@@ -35,5 +35,5 @@
 | Q-001 | 舊工作區未提交成果是否／如何匯入新主線 | P1 前瞻觀察連續性、P2 驗證 | **已決策（D-008）**：以受控任務分兩步處理——先唯讀驗證（TASK-20261226-002），通過後另開遷移任務決定匯入方式（只新增、不覆寫、可回溯） |
 | Q-002 | `plan_v4.md` 是否已完成 Owner 正式核准（文件自標提案 vs 舊 HANDOFF 稱已核准） | P2–P4 規格依據 | **已決策（D-009）**：同意 v4 作為 P2 以後規劃依據；各階段實作以任務核准 SPEC 為準 |
 | Q-003 | P2 範圍、拆分與優先順序（含是否採 old TASK-20261222-002 方案 B 設計方向） | 下一個開發任務 | **進行中**：Lead 備 SPEC 草案（四維驗收），Owner 核准後才動工 |
-| Q-004 | 是否重設 GitHub remote 及名稱 | 備份、協作 | **暫緩**：待後續再議；不自動 push |
+| Q-004 | 是否重設 GitHub remote 及名稱 | 備份、協作 | **已決策（見 D-007）**：remote 已設定 `origin` = `https://github.com/mike0528/tw-gravity-momentum.git`；Owner 2026-12-26 核准 push、`main` 曾 fast-forward 至 `cc0d3e6`；後續 commits 尚未 push，每次 push 仍需 Owner 當次明確核准 |
 | Q-005 | Pi 審查備援首次實測的模型與額度 | 備援可用性 | **暫緩**：先用 `--dry-run`；首次實測前確認額度 |
