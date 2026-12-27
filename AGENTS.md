@@ -29,6 +29,7 @@
 - 安裝：`uv sync --extra dev`
 - 測試：`uv run --no-sync pytest -v`（專案 `.venv` 已建立時；避免觸發連網重建）
 - CLI：`uv run --no-sync twgm-sync --no-finmind`、`uv run --no-sync twgm-ledger`、`uv run --no-sync twgm-ledger --verify`、`uv run --no-sync twgm-run`、`uv run --no-sync twgm-backtest`、`uv run --no-sync twgm-ui`
+- P1 觀察期每日同步：`uv run --no-sync twgm-sync --no-finmind --no-universe-refresh`（`--no-universe-refresh` 不重建 `universe_stocks`、避免觀察期中改動決策池；預設仍會重建；見 `docs/P1_OBSERVATION.md` §3）
 - 憑證：僅從 `.env` 或環境變數 `TWGM_FINMIND_TOKEN` 注入；`config/default_config.yaml` 的 `finmind_token` 必須維持 `""`。**不讀取、不輸出、不提交 `.env`**。
 - 實際測試指令與結果以各任務 `evidence/TEST_REPORT.md` 為準；未在本次環境執行過的項目不得寫成已通過。
 

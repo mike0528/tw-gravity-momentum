@@ -45,6 +45,11 @@ def cmd_sync() -> None:
         action="store_true",
         help="Force full 4-year auto-adjusted price backfill and re-sync FinMind financials/FCF.",
     )
+    parser.add_argument(
+        "--no-universe-refresh",
+        action="store_true",
+        help="Keep universe_stocks unchanged (skip core-pool rebuild / config seeding) while still syncing prices.",
+    )
     args = parser.parse_args()
 
     cfg = load_config()
@@ -54,6 +59,7 @@ def cmd_sync() -> None:
         backfill_finmind=not args.no_finmind,
         max_finmind_tickers=args.max_finmind,
         full_refresh=args.full_refresh,
+        refresh_universe=not args.no_universe_refresh,
     )
     eval_cnt = evaluate_pending_predictions(repo)
     print("=== Data Sync Completed ===")

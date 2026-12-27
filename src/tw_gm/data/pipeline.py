@@ -42,8 +42,16 @@ class DataPipeline:
         backfill_finmind: bool = True,
         max_finmind_tickers: int = 80,
         full_refresh: bool = False,
+        refresh_universe: bool = True,
     ) -> Dict[str, int]:
-        """Run full incremental sync: market screen -> core pool -> US/macro -> chips/financials."""
+        """Run full incremental sync: market screen -> core pool -> US/macro -> chips/financials.
+
+        When ``refresh_universe`` is False, the existing ``universe_stocks`` rows are
+        kept as-is (no ``_build_universe`` rebuild and no ``_seed_universe_from_config``
+        seeding); the latest market snapshot is still filtered by the existing core
+        pool (``core_only=True``) and upserted into ``daily_prices``. Defaults to True
+        (previous behaviour).
+        """
         stats: Dict[str, int] = {}
         start_hist = (date.today() - timedelta(days=365 * self.cfg.data.history_years)).isoformat()
 
@@ -62,7 +70,8 @@ class DataPipeline:
         mkt_df = pd.concat([twse_df, tpex_df], ignore_index=True)
         if not mkt_df.empty:
             stats["market_snapshot_rows"] = len(mkt_df)
-            self._build_universe(mkt_df)
+            if refresh_universe:
+                self._build_universe(mkt_df)
             price_cols = [
                 "ticker", "trade_date", "open", "high", "low", "close",
                 "volume", "turnover_twd", "pe_ratio", "pb_ratio", "dividend_yield",
@@ -74,7 +83,8 @@ class DataPipeline:
             self.repo.upsert_dataframe("daily_prices", core_snap, ["ticker", "trade_date"])
         else:
             # Ensure at least sector-mapped & watchlist tickers exist in universe
-            self._seed_universe_from_config()
+            if refresh_universe:
+                self._seed_universe_from_config()
 
         univ = self.repo.load_universe(core_only=True)
         core_pairs = list(zip(univ["ticker"].tolist(), univ["market"].tolist()))
