@@ -203,6 +203,7 @@ def test_positive_synthetic_ledger_passes_and_json_out_matches_stdout(tmp_path):
     assert all(v == 0 for v in report["v2_baseline_nonnull_fields"].values())
     assert report["v2_baseline_composite_score_invalid_count"] == 0
     assert report["v2_baseline_missed_composite_score_nonnull_count"] == 0
+    assert report["v2_baseline_missed_composite_score_missing_count"] == 0
     # AC-2: stdout and --json-out must be identical.
     assert json_out.read_text(encoding="utf-8") == proc.stdout
 
@@ -275,6 +276,7 @@ def test_missed_record_not_subject_to_decision_time_and_cutoff_rules(tmp_path):
     assert report["v2_baseline_record_count"] == 1
     assert report["v2_baseline_composite_score_invalid_count"] == 0
     assert report["v2_baseline_missed_composite_score_nonnull_count"] == 0
+    assert report["v2_baseline_missed_composite_score_missing_count"] == 0
 
 
 def test_v2_baseline_missed_with_null_composite_score_passes(tmp_path):
@@ -299,6 +301,7 @@ def test_v2_baseline_missed_with_null_composite_score_passes(tmp_path):
     assert report["v2_baseline_record_count"] == 2
     assert report["v2_baseline_composite_score_invalid_count"] == 0
     assert report["v2_baseline_missed_composite_score_nonnull_count"] == 0
+    assert report["v2_baseline_missed_composite_score_missing_count"] == 0
     assert all(v == 0 for v in report["v2_baseline_nonnull_fields"].values())
 
 
@@ -314,12 +317,58 @@ def test_v2_baseline_missed_with_nonnull_composite_score_rejected(tmp_path, valu
     report = _report(proc)
     assert report["ok"] is False
     assert report["v2_baseline_missed_composite_score_nonnull_count"] == 1
+    assert report["v2_baseline_missed_composite_score_missing_count"] == 0
     # missed null-composite rule must not leak into the decision counter.
     assert report["v2_baseline_composite_score_invalid_count"] == 0
     errors = _errors_starting(report, "v2_baseline_missed_composite_score_nonnull: line 1")
     assert errors
     assert f"got {value!r}" in errors[0]
     assert not _errors_starting(report, "v2_baseline_composite_score_invalid")
+    assert not _errors_starting(report, "v2_baseline_missed_composite_score_missing")
+
+
+def test_v2_baseline_missed_missing_composite_score_key_rejected(tmp_path):
+    # TASK-20261227-009: a missed payload that omits the composite_score key
+    # entirely must not be treated as null (payload.get would hide it).
+    payload = _missed_payload()
+    del payload["composite_score"]
+    assert "composite_score" not in payload
+    entries = _build_entries([payload])
+    jsonl, head = _write_case(tmp_path, entries=entries)
+
+    proc = _run_cli(jsonl, head)
+
+    assert proc.returncode != 0
+    report = _report(proc)
+    assert report["ok"] is False
+    assert report["v2_baseline_missed_composite_score_missing_count"] == 1
+    assert report["v2_baseline_composite_score_invalid_count"] == 0
+    assert report["v2_baseline_missed_composite_score_nonnull_count"] == 0
+    errors = _errors_starting(report, "v2_baseline_missed_composite_score_missing: line 1")
+    assert errors
+    assert "composite_score key must be present and null for v2-baseline" in errors[0]
+    assert not _errors_starting(report, "v2_baseline_composite_score_invalid")
+    assert not _errors_starting(report, "v2_baseline_missed_composite_score_nonnull")
+
+
+def test_v2_baseline_decision_missing_composite_score_key_still_invalid(tmp_path):
+    # The decision rule is unchanged: a missing key reads as None -> invalid.
+    payload = _make_payload(record_type="decision")
+    del payload["composite_score"]
+    entries = _build_entries([payload])
+    jsonl, head = _write_case(tmp_path, entries=entries)
+
+    proc = _run_cli(jsonl, head)
+
+    assert proc.returncode != 0
+    report = _report(proc)
+    assert report["ok"] is False
+    assert report["v2_baseline_composite_score_invalid_count"] == 1
+    assert report["v2_baseline_missed_composite_score_nonnull_count"] == 0
+    assert report["v2_baseline_missed_composite_score_missing_count"] == 0
+    assert _errors_starting(report, "v2_baseline_composite_score_invalid: line 1")
+    assert not _errors_starting(report, "v2_baseline_missed_composite_score_missing")
+    assert not _errors_starting(report, "v2_baseline_missed_composite_score_nonnull")
 
 
 def test_v2_baseline_missed_still_requires_null_module_fields(tmp_path):

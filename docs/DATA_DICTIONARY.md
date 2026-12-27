@@ -1,8 +1,8 @@
 # DATA_DICTIONARY｜tw-gravity-momentum
 
-依據：`src/tw_gm/db/schema.sql`（追蹤版本，2026-12-21 `d3a2f37`；TASK-20261226-003 新增 `price_observations`、`benchmark_series` 兩表，舊表定義未改）與舊 `HANDOFF.md`（2026-12-22）、`plan_v4.md` §3 的實測摘要。本文件只列 schema 定義與交接記載的資料現況；**新 repo 於 2026-12-26 onboarding 時沒有 `data/tw_gm.sqlite`，未重新量測筆數**。新表目前僅以合成資料測試；正式 DB 由合併後 Integrator 以 `scripts/restore_p2_database.py` 還原舊 DB 副本並套用新表（TASK-20261226-005；本機 `data/tw_gm.sqlite`、不進 Git）。`TASK-20261226-007`（P2 第二階段-B）新增來源核實文件 `docs/P2_DATA_SOURCES.md` 與回補 CLI `scripts/backfill_p2_data.py`（官方報酬指數 `benchmark` 模式、個股 raw／adjusted `prices` 模式）；**實際回補（官方報酬指數全歷史、3 檔 × 60 交易日試點）由合併後 Integrator 在 canonical `main` 執行，本文件更新時仍為 NOT RUN**（見 §11～§13）。
+依據：`src/tw_gm/db/schema.sql`（追蹤版本，2026-12-21 `d3a2f37`；TASK-20261226-003 新增 `price_observations`、`benchmark_series` 兩表，舊表定義未改）與舊 `HANDOFF.md`（2026-12-22）、`plan_v4.md` §3 的實測摘要。本文件只列 schema 定義與交接記載的資料現況；**新 repo 於 2026-12-26 onboarding 時沒有 `data/tw_gm.sqlite`，未重新量測筆數**。新表起初僅以合成資料測試；正式 DB 由合併後 Integrator 以 `scripts/restore_p2_database.py` 還原舊 DB 副本並套用新表（TASK-20261226-005；本機 `data/tw_gm.sqlite`、不進 Git）。`TASK-20261226-007`（P2 第二階段-B，已合併 merge `89af35b`）新增來源核實文件 `docs/P2_DATA_SOURCES.md` 與回補 CLI `scripts/backfill_p2_data.py`（官方報酬指數 `benchmark` 模式、個股 raw／adjusted `prices` 模式）；**合併後已由 Integrator 在 canonical `main` 完成實際回補**（`benchmark_series` 5,902 列、`price_observations` 試點 1,428 列、`reports/coverage.csv` 9,492 列；見 §11～§13 與任務 `evidence/DATA_BACKFILL_REPORT.md`）。
 
-符號：PK = 主鍵；NOT NULL 表示必填；「現況」為舊環境 2026-12-21/22 量測，非本 repo 重測。
+符號：PK = 主鍵；NOT NULL 表示必填；「現況」除 §11～§13 註明合併後實測者外，為舊環境 2026-12-21/22 量測，非本 repo 重測。
 
 ## 1. `universe_stocks`
 
@@ -124,7 +124,7 @@
 
 ## 11. `price_observations`（P2 新增，TASK-20261226-003）
 
-價格觀測表：同一 ticker／日／欄位可同時保存不同口徑（raw／adjusted）、來源與版本；只新增表，不動舊 `daily_prices`。目前**尚無正式資料**（`TASK-20261226-005` 還原流程套用 `schema.sql` 後表存在但為空）。`TASK-20261226-007` 新增回補 CLI `scripts/backfill_p2_data.py prices` 與模組 `src/tw_gm/data/price_backfill.py`（來源核實見 `docs/P2_DATA_SOURCES.md`）；合併後由 Integrator 執行 3 檔（`2330`、`2317`、`2881`）× 最近 60 交易日（`end = 2026-12-22`）的 raw＋adjusted 試點，實際結果以任務 `evidence/DATA_BACKFILL_REPORT.md` 為準（目前 **NOT RUN**）。
+價格觀測表：同一 ticker／日／欄位可同時保存不同口徑（raw／adjusted）、來源與版本；只新增表，不動舊 `daily_prices`。`TASK-20261226-007` 新增回補 CLI `scripts/backfill_p2_data.py prices` 與模組 `src/tw_gm/data/price_backfill.py`（來源核實見 `docs/P2_DATA_SOURCES.md`），合併（merge `89af35b`）後已由 Integrator 在 canonical `main` 完成 3 檔（`2330`、`2317`、`2881`）× 最近 60 交易日（`end = 2026-12-22`）的 raw＋adjusted 試點：**1,428 列**（`2026-09-24`～`2026-12-22`；raw/twse 708 列＝3 檔 × 59 日 × 4 欄、adjusted/yahoo 720 列＝3 檔 × 60 日 × 4 欄；`data_version=backfill-20261227`；`value IS NULL` 0 列、`available_at` 全 NULL；raw 各少 `2026-10-23` 1 日，未補值）。詳見任務 `TASK-20261226-007/evidence/DATA_BACKFILL_REPORT.md`。
 
 | 欄位 | 型別／預設 | 說明 |
 | --- | --- | --- |
@@ -156,7 +156,7 @@
 
 ## 12. `benchmark_series`（P2 新增，TASK-20261226-003）
 
-大盤基準序列（含息報酬指數）儲存表；目前**尚無正式資料**（`TASK-20261226-005` 還原流程套用 schema 後表存在但為空）。`TASK-20261226-007` 新增官方報酬指數回補：`scripts/backfill_p2_data.py benchmark` 與模組 `src/tw_gm/data/taiex_total_return.py`，來源為臺灣證券交易所官方「發行量加權股價報酬指數」月檔端點 `https://www.twse.com.tw/rwd/zh/TAIEX/MFI94U?response=json&date=YYYYMM01`（實際查證 2026-12-27；歷史自 2003-01 起，每曆月 1 次請求；詳見 `docs/P2_DATA_SOURCES.md`）。合併後由 Integrator 執行實際回補，結果以任務 `evidence/DATA_BACKFILL_REPORT.md` 為準（目前 **NOT RUN**）。
+大盤基準序列（含息報酬指數）儲存表。`TASK-20261226-007` 新增官方報酬指數回補：`scripts/backfill_p2_data.py benchmark` 與模組 `src/tw_gm/data/taiex_total_return.py`，來源為臺灣證券交易所官方「發行量加權股價報酬指數」月檔端點 `https://www.twse.com.tw/rwd/zh/TAIEX/MFI94U?response=json&date=YYYYMM01`（實際查證 2026-12-27；歷史自 2003-01 起，每曆月 1 次請求；詳見 `docs/P2_DATA_SOURCES.md`）。合併（merge `89af35b`）後已由 Integrator 在 canonical `main` 完成實際回補：**`TAIEX_TOTAL_RETURN` 5,902 列**（`2003-01-02`～`2026-12-24`；`source=twse_taiex_total_return`、`data_version=twse_mfi94u-20261227`、value 無 NULL、含 `TWII` 0 列；288/288 月成功、errors `[]`）。詳見任務 `TASK-20261226-007/evidence/DATA_BACKFILL_REPORT.md`。
 
 | 欄位 | 型別／預設 | 說明 |
 | --- | --- | --- |
@@ -181,4 +181,4 @@
 - `status`：`row_count=0` → `MISSING`；`non_null_count=0` → `EMPTY`；`non_null_count=row_count` → `OK`；其餘 `PARTIAL`。
 - 預設值不是觀測值：`daily_chips.day_trade_ratio`、`daily_chips.gov_bank_est_net` 僅計「非 NULL 且非 0」（schema DEFAULT 0.0 不算），全為預設值時標 `EMPTY`。
 - 舊表欄位（如 `daily_prices` 的價格欄）`note` 標示「舊 daily_prices 未區分 raw/adjusted（basis unknown）」；`macro_series.^TWII` 標示為價格指數、不得替代含息報酬指數。
-- 正式 DB 的實際 `coverage.csv` 尚未產生：合併後由 Integrator 以 `twgm-coverage --db data/tw_gm.sqlite --out reports/coverage.csv` 對還原後的 canonical 本機 DB 執行（TASK-20261226-005 SPEC §3.2），摘要記於任務 evidence；`reports/` 不進 Git。`TASK-20261226-007` 回補後（合併後 Integrator 執行）需重新產生 `reports/coverage.csv` 並記錄 `price_observations`／`benchmark_series` 分組摘要；若回補成功，兩表不再為 `MISSING`（實際狀態以合併後 evidence 為準）。
+- 正式 DB 的 `coverage.csv` 已於 `TASK-20261226-007` 合併後由 Integrator 在 canonical `main` 重新產生：`reports/coverage.csv` **9,492 列**（回補前 9,469 列；`reports/` 不進 Git）。`price_observations` 24 列分組（3 檔 × raw/adjusted × 4 欄，`coverage_pct=100.0`、status `OK`，raw 組 59 列、adjusted 組 60 列，`2026-09-24`～`2026-12-22`）；`benchmark_series` 1 列（`TAIEX_TOTAL_RETURN`，`2003-01-02`～`2026-12-24`，5,902 列，`coverage_pct=100.0`、status `OK`）。整體 status：`OK=6454, PARTIAL=1858, EMPTY=673, MISSING=507`（`daily_prices` 等既有表之 EMPTY／MISSING 未變，屬後續任務）。摘要見任務 `TASK-20261226-007/evidence/DATA_BACKFILL_REPORT.md` §6。

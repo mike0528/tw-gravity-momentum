@@ -10,8 +10,8 @@ virtualenv, pandas, or the SQLite database. It verifies the *export files* only:
   ``data_version`` / ``data_sha256`` (hash/version columns are record fields only);
 - P1 field / time / cutoff contract (v2-baseline null v4 module fields;
   v2-baseline ``decision`` ``composite_score`` is a finite number while
-  v2-baseline ``missed`` ``composite_score`` must be null; decision
-  ``recorded_at`` before 09:00 +08:00, TW/US cutoff dates);
+  v2-baseline ``missed`` ``composite_score`` key must be present and null;
+  decision ``recorded_at`` before 09:00 +08:00, TW/US cutoff dates);
 - consistency of ``daily_head.json`` with the last JSONL entry and line count.
 
 Inputs are opened read-only. The report is printed to stdout as JSON; with
@@ -131,6 +131,7 @@ def verify_export(jsonl_path: Path, head_path: Path) -> dict[str, Any]:
     v2_missing_fields: Counter[str] = Counter({f: 0 for f in V2_BASELINE_NULL_FIELDS})
     v2_composite_invalid_count = 0
     v2_missed_composite_nonnull_count = 0
+    v2_missed_composite_missing_count = 0
 
     if jsonl_raw is None:
         errors.append(f"jsonl_missing: cannot read JSONL file {jsonl_path}")
@@ -273,8 +274,15 @@ def verify_export(jsonl_path: Path, head_path: Path) -> dict[str, Any]:
                                 )
                         comp = payload.get("composite_score")
                         if record_type == "missed":
-                            # A missed run has no score: the writer stores null.
-                            if comp is not None:
+                            # A missed run has no score: the writer stores the
+                            # key with a null value; the key itself must exist.
+                            if "composite_score" not in payload:
+                                v2_missed_composite_missing_count += 1
+                                errors.append(
+                                    f"v2_baseline_missed_composite_score_missing: line {idx}: "
+                                    f"composite_score key must be present and null for v2-baseline"
+                                )
+                            elif comp is not None:
                                 v2_missed_composite_nonnull_count += 1
                                 errors.append(
                                     f"v2_baseline_missed_composite_score_nonnull: line {idx}: "
@@ -436,6 +444,7 @@ def verify_export(jsonl_path: Path, head_path: Path) -> dict[str, Any]:
         "v2_baseline_missing_fields": {f: v2_missing_fields[f] for f in V2_BASELINE_NULL_FIELDS},
         "v2_baseline_composite_score_invalid_count": v2_composite_invalid_count,
         "v2_baseline_missed_composite_score_nonnull_count": v2_missed_composite_nonnull_count,
+        "v2_baseline_missed_composite_score_missing_count": v2_missed_composite_missing_count,
     }
 
 

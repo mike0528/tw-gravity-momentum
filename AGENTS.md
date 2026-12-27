@@ -10,7 +10,7 @@
 - **任務文件**：`/Users/mikechang/Vibe_coding/ai-factory/tasks/tw-gravity-momentum/<TASK-ID>/`。
 - **製作 worktree**：`/Users/mikechang/Vibe_coding/worktrees/tw-gravity-momentum/<TASK-ID>/`，分支 `task/<TASK-ID>`，由 `factory.py start-task` 建立。
 - **獨立審查快照**：`/Users/mikechang/Vibe_coding/reviews/tw-gravity-momentum/<TASK-ID>/round-NN/`（唯讀）。
-- **Git remote**：本 repo 目前未設定 remote。舊 GitHub URL `https://github.com/mike0528/tw-gravity-momentum.git` 僅記錄，是否重設由 Owner 決定；任何 push 都需 Owner 當次明確核准。
+- **Git remote**：已設定 `origin` = `https://github.com/mike0528/tw-gravity-momentum.git`。Owner 2026-12-26 核准 push、`main` 曾 fast-forward 至 `cc0d3e6`；後續 commits（至 `bae2388` 及之後）尚未 push（`origin/main` 仍停在 `cc0d3e6`），每次 push 仍需 Owner 當次明確核准；不 force push。
 
 ## 2. 流程（ai-factory v1）
 

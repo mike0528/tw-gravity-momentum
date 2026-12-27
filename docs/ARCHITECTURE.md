@@ -66,7 +66,7 @@ TWSE/TPEx/FinMind/Yahoo → data pipeline → SQLite (data/tw_gm.sqlite)
 - 統一因子 `G / F / Dp / B / T / M`、`E = B(a × F)`；合成前重新橫截面標準化 `Z()`（5/95 截斷、母體標準差、±3、至少 30 檔）。
 - 三榜獨立：20D（10:40:20:30）、60D（30:20:30:20）、長期（85:0:5:10）；金融股 G 專用且僅金融股內部標準化。
 - 市場煞車 `market-risk-v1` 四狀態（100% / 50% / 0% / 50%）映射三環境，用 `stock-research` 匯出的 2022-10-12（0%）與 2022-11-16（50%）固定測試資料驗證（P3）。
-- P2 資料地基（TASK-20261226-003 已完成第一階段契約，僅以合成資料驗證）：新增 `price_observations`（raw／adjusted 分離、含來源與版本；舊 `daily_prices` 不動、不猜測舊口徑）、`benchmark_series`（含息報酬指數 `TAIEX_TOTAL_RETURN`，拒絕以 `^TWII` 混充）、`validation/coverage.py` 與 `twgm-coverage` CLI。**尚未執行**：正式 DB migration、正式歷史回補（2012 起）、官方報酬指數來源核實、事件／停牌／漲跌停標記、`tw_macro_history.csv` 官方核實，以及把既有讀取者切換到新表。
+- P2 資料地基（TASK-20261226-003 完成第一階段契約，起初僅以合成資料驗證；`TASK-20261226-005` 完成正式 DB migration／還原；`TASK-20261226-007` 完成官方報酬指數來源核實與全歷史回補 5,902 列、3 檔 × 60 交易日價格試點 1,428 列）：新增 `price_observations`（raw／adjusted 分離、含來源與版本；舊 `daily_prices` 不動、不猜測舊口徑）、`benchmark_series`（含息報酬指數 `TAIEX_TOTAL_RETURN`，拒絕以 `^TWII` 混充）、`validation/coverage.py` 與 `twgm-coverage` CLI（`reports/coverage.csv` 9,492 列）。**尚未執行**：全量 250 檔正式歷史回補（2012 起）、事件／停牌／漲跌停標記、`tw_macro_history.csv` 官方核實，以及把既有讀取者切換到新表。
 
 ## 6. 工作區流程架構（AI Factory）
 
