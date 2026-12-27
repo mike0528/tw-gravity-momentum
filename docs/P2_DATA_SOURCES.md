@@ -1,0 +1,251 @@
+# P2_DATA_SOURCES｜外部資料來源核實（P2 第二階段-B）
+
+- 專案：`tw-gravity-momentum`
+- 任務：`TASK-20261226-007`（SPEC §3.1）
+- 查證日期：**2026-12-27（台北時間）**
+- 查證者：Executor（唯讀 HTTP 請求／既有程式碼閱讀；未寫入任何正式 DB）
+- 範圍：P2 第二階段-B 試點所需的三類免費公開來源
+  1. 官方「發行量加權股價報酬指數」（`TAIEX_TOTAL_RETURN`）
+  2. 個股 raw 價格（TWSE／TPEx 公開資料）
+  3. 個股 adjusted 價格（Yahoo Finance／`yfinance`）
+
+> 本文件只記錄**實際查證到**的端點、欄位、範圍與限制。無法核實者一律標 **UNKNOWN**，不臆測、不假造 URL 或數據。所有請求皆為小量、唯讀、無登入、無付費；**未使用付費資料、未使用 FinMind token、未讀 `.env`**。
+
+## 0. 查證方式與結論摘要
+
+| 來源 | 實際查證結果（2026-12-27） | 本任務採用 |
+| --- | --- | --- |
+| 官方報酬指數 `TAIEX_TOTAL_RETURN` | **可用**：TWSE 官方 MFI94U 月檔端點，回傳 ROC 日期與含逗號數值，歷史自 2003-01（民國 92 年 1 月）起 | 採用（`benchmark` 模式） |
+| 個股 raw（TWSE） | **可用**：TWSE `STOCK_DAY` 月檔端點，上市股票（如 2330）有資料 | 採用（`prices --sources raw`，上市） |
+| 個股 raw（TPEx） | **可用**：TPEx `tradingStock` 月檔端點，上櫃股票（如 6488）有資料；對上市代號回傳空資料 | 採用（`prices --sources raw`，上櫃） |
+| 個股 adjusted（Yahoo） | **可用**：`yfinance` 1.8.0 `Ticker.history(auto_adjust=False, actions=True)` 取得 raw `Close` 與 `Adj Close`；直接 curl Yahoo chart API 曾回 `HTTP 429` | 採用（`prices --sources adjusted`） |
+| `^TWII`／`TWII`（價格指數） | 不含股利，**不得**冒充報酬指數 | **不使用**；程式與存取層皆拒絕 |
+
+補充：`websearch` 工具在本次環境無法使用（HTTP 402），因此所有來源均以**直接 HTTP 請求官方端點／頁面**與實際套件呼叫核實，並保留實際回應摘要如下。
+
+---
+
+## 1. 官方「發行量加權股價報酬指數」（`TAIEX_TOTAL_RETURN`）
+
+### 1.1 來源與存取方式（已核實）
+
+- 官方頁面：`https://www.twse.com.tw/zh/indices/taiex/mfi94u.html`（臺灣證券交易所 → 指數 → 發行量加權股價報酬指數；2026-12-27 請求 HTTP 200，頁面表單 `data-api="/TAIEX/MFI94U"`）。
+- **歷史月檔端點（本任務採用）**：
+
+  ```text
+  GET https://www.twse.com.tw/rwd/zh/TAIEX/MFI94U?response=json&date=YYYYMM01
+  ```
+
+  `date` 為該月任一日（本程式固定傳 `YYYYMM01`）。每次回傳**一個日曆月**的每日數值。
+
+- 實際回應格式（2026-12-27 實測 `date=20261201`）：
+
+  ```json
+  {
+    "stat": "OK",
+    "title": "115年12月 發行量加權股價報酬指數",
+    "date": "20261201",
+    "fields": ["日　期", "發行量加權股價報酬指數"],
+    "data": [
+      ["115/12/01", "96,064.46"],
+      ["115/12/02", "95,398.35"],
+      ...
+      ["115/12/24", "88,099.85"]
+    ]
+  }
+  ```
+
+- 欄位：
+  - `日　期`：民國年 `YYY/MM/DD`（欄位名含全形空格 U+3000；程式以去除空白後比對）。
+  - `發行量加權股價報酬指數`：指數點數，字串含千分位逗號（例 `96,064.46`）。
+- 正規化：`trade_date` 轉為 `YYYY-MM-DD`（民國年 + 1911）、`value` 轉為浮點數；空白或 `--` 等缺值 token 一律 `None`（SQL NULL，`quality_flags_json = ["missing_source_value"]`），不填 0；非數值／非有限數／缺欄／非法日期／重複日期／日期不屬於請求月份 → 該月記為錯誤（不靜默丟棄）。
+
+### 1.2 涵蓋範圍與更新（已核實）
+
+| 查詢月份 | 結果（2026-12-27 實測） |
+| --- | --- |
+| `200301` | `stat: OK`，19 列，`92/01/02`（4,524.92）～`92/01/28`（5,015.69） |
+| `200501` | `stat: OK`，21 列，`94/01/03` ～ `94/01/31` |
+| `201201` | `stat: OK`，15 列，`101/01/02` ～ `101/01/31` |
+| `202212` | `stat: OK`，22 列，`111/12/01` ～ `111/12/30` |
+| `202611` | `stat: OK`，21 列，`115/11/02`（103,873.24）～`115/11/30`（95,092.04） |
+| `202612` | `stat: OK`，18 列，`115/12/01`（96,064.46）～`115/12/24`（88,099.85） |
+| `200212`、`200001`、`199501` | `stat: "查詢日期小於92年1月，請重新查詢!"`（無資料） |
+| `209912` | `stat: "查詢日期大於今日，請重新查詢!"`（無資料） |
+| `202613`（非法月份） | 伺服器**正規化**為 2026-12 回傳 18 列（故程式驗證每列日期須落在請求月份，月份由程式以合法年月產生） |
+
+- 最早可取得月份：**2003-01（民國 92 年 1 月）**（已實測）；更早月份 TWSE 直接拒絕。
+- 最新資料：2026-12-27 查詢時 `202612` 已到 `2026-12-24`（當週最後交易日；2026-12-25 為行憲紀念日休市）。更新時點（每日何時上線）**UNKNOWN**（未核實精確發布時間）。
+- 指數基準日／編製公式細節：**UNKNOWN**（未逐項核實；本任務只使用官方公布之收盤指數點數，不自行重算）。
+- 與另一官方端點交叉核對：`https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261222&type=IND&response=json` 的「報酬指數(臺灣證券交易所)」表列 `發行量加權股價報酬指數 = 89,551.66`，與 MFI94U `2026-12-22` 值 `89,551.66` 一致（2026-12-27 實測）。此端點為**單日**查詢（一日一請求），本任務未採用，只作交叉核對。
+
+### 1.3 其他查證過但未採用的官方端點
+
+- `https://openapi.twse.com.tw/v1/indicesReport/MFI94U`（OpenAPI，`swagger.json` 有登錄）：2026-12-27 實測 HTTP 200，欄位 `Date`（民國 `1151201`）、`TAIEXTotalReturnIndex`（`96064.46`），但**只有當月** 18 列（12-01～12-24），無歷史。故不作為歷史回補來源。
+- `https://openapi.twse.com.tw/v1/swagger.json`：143 個路徑中與指數歷史相關者僅 `indicesReport/MI_5MINS_HIST`（發行量加權股價**指數**歷史，價格版）、`indicesReport/TAI50I`（臺灣 50 報酬指數）、`indicesReport/MFI94U`（當月報酬指數）；**沒有** 發行量加權股價報酬指數的歷史 OpenAPI。`/v1/exchangeReport/TAIEX` 實測 302 → 404（不存在）。
+
+### 1.4 本任務的儲存約定（`benchmark_series`）
+
+| 欄位 | 值 |
+| --- | --- |
+| `series_id` | `TAIEX_TOTAL_RETURN`（唯一允許值；`^TWII`／`TWII` 於模組與 repository 皆拒絕） |
+| `source` | `twse_taiex_total_return` |
+| `data_version` | 預設 `twse_mfi94u-YYYYMMDD`（擷取日，台北時間；可用 `--data-version` 覆寫） |
+| `fetched_at` | 擷取當下的 `+08:00` ISO-8601 時間戳 |
+| `value` | 官方收盤指數點數；缺值 NULL + `quality_flags_json` |
+
+### 1.5 使用條款／授權與速率（限制）
+
+- 使用條款：TWSE 網站「網站使用條款」頁面存在（`https://www.twse.com.tw/zh/terms/use.html`），但**未逐條審閱**（**UNKNOWN**）。本任務僅作個人研究用途的小量公開查詢（每曆月 1 次請求），不重製、不再散布、不做商業使用；正式授權需求應洽 TWSE。
+- 速率限制：TWSE 未在查證範圍內提供明確數值（**UNKNOWN**）；本程式每次請求間隔 `--sleep-sec`（預設 0.8 秒），並沿用既有 `build_session` 的 3 次重試（429/5xx 指數退避）。一次完整歷史回補（2003-01 至當月）約 288 個月 → 約 288 次請求、約 4 分鐘。
+- 已知限制：月檔一次一個月；伺服器對非法月份會正規化（程式自行驗證日期屬請求月份）；資料可能隨官方修訂而變（修訂政策 **UNKNOWN**）；不保存 `available_at`（`benchmark_series` 無此欄）。
+
+---
+
+## 2. 個股 raw 價格（TWSE／TPEx 公開資料，未還原原始成交價）
+
+### 2.1 TWSE（上市）
+
+- 端點（2026-12-27 實測）：
+
+  ```text
+  GET https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY?response=json&date=YYYYMM01&stockNo=2330
+  ```
+
+  每次回傳**一個日曆月**的每日成交資訊。
+
+- 實際回應（`date=20261201&stockNo=2330`）：
+
+  ```json
+  {
+    "stat": "OK",
+    "title": "115年12月 2330 台積電 各日成交資訊",
+    "date": "20261201",
+    "fields": ["日期","成交股數","成交金額","開盤價","最高價","最低價","收盤價","漲跌價差","成交筆數","註記"],
+    "data": [
+      ["115/12/01","40,249,937","92,405,821,913","2,270.00","2,335.00","2,270.00","2,280.00"," 0.00","104,751",""],
+      ["115/12/23","26,016,548","54,299,620,135","2,125.00","2,135.00","2,060.00","2,065.00","-80.00","140,180",""],
+      ["115/12/24","14,879,244","31,465,122,842","2,100.00","2,140.00","2,095.00","2,120.00","+55.00","48,587",""]
+    ]
+  }
+  ```
+
+- 使用欄位：`開盤價` → `open`、`最高價` → `high`、`最低價` → `low`、`收盤價` → `close`（`source_field` 保留原欄名）。`註記`（非空時，如 `除權息`、`停止交易`）記入 `quality_flags_json`（`twse_note:<註記>`）；`日期` 為民國 `YYY/MM/DD`。
+- 範圍（實測）：`2330` 的 `202609`（20 列）、`202612`（18 列，12-01～12-24）皆 `stat: OK`；對上櫃代號 `6488` 查詢 TWSE → `stat: "很抱歉，沒有符合條件的資料!"`、`total: 0`（程式視為「該市場無資料」，改用 TPEx）。
+- 缺值：欄位為 `--`／空白等 token → NULL + `quality_flags_json`（不填 0）；非數值字串視為格式異常 → 該檔該來源不寫入。
+- 現有程式對應：`src/tw_gm/data/twse_tpex.py` 使用 OpenAPI `STOCK_DAY_ALL`（**僅最新一日**快照），本任務新增 `STOCK_DAY` 月檔端點用於歷史回補。
+
+### 2.2 TPEx（上櫃）
+
+- 端點（2026-12-27 實測）：
+
+  ```text
+  GET https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?code=6488&date=YYYY/MM/01&response=json
+  ```
+
+- 實際回應（`code=6488&date=2026/12/01`）：`stat: "ok"`，`tables[0]`：
+  - `fields`: `["日 期","成交張數","成交仟元","開盤","最高","最低","收盤","漲跌","筆數"]`
+  - `data`: `["115/12/01","8,977","5,456,109","618.00","618.00","584.00","618.00","56.00","12,314"]` …（18 列，12-01～12-24）
+  - `notes`: 「以上資料不含上櫃股票鉅額交易」等。
+- 使用欄位：`開盤` → `open`、`最高` → `high`、`最低` → `low`、`收盤` → `close`（`source_field` 保留原欄名）。
+- 對上市代號 `2330` 查詢 TPEx → `stat: "ok"` 但 `data: []`、`totalCount: 0`（程式視為該市場無資料）。
+- 現有程式對應：`twse_tpex.py` 使用 OpenAPI `tpex_mainboard_daily_close_quotes`（2026-12-27 實測 HTTP 200、約 5.3 MB、僅最新一日 `1151224` 快照），本任務新增 `tradingStock` 月檔端點用於歷史回補。
+
+### 2.3 儲存約定（`price_observations`，basis = `raw`）
+
+| 欄位 | 值 |
+| --- | --- |
+| `basis` | `raw` |
+| `source` | `twse` 或 `tpex`（依 `universe_stocks.market` 路由；無市場資料時先試 TWSE，無資料才試 TPEx） |
+| `source_field` | 原始欄位名（如 `開盤價`、`收盤價`、`開盤`、`收盤`） |
+| `adjustment_method` | `none` |
+| `available_at` | NULL（無法核實精確可得時點） |
+| `quality_flags_json` | 缺值 `missing_source_value`；TWSE 註記 `twse_note:<註記>` |
+
+### 2.4 速率與條款（限制）
+
+- 速率限制：TWSE／TPEx 未在查證範圍內提供明確數值（**UNKNOWN**）；程式每檔每月 1 次請求、間隔 `--sleep-sec`（預設 0.8 秒），試點規模 3 檔 × 約 3～4 個月 ≈ 12 次 TWSE 請求。
+- 條款：兩站公開資料頁面之使用條款**未逐條審閱**（**UNKNOWN**）；僅個人研究用、小量查詢、不再散布。
+- 已知限制：`STOCK_DAY`／`tradingStock` 為月檔；上市與上櫃須分別查詢；停牌／除權息日以原始欄位與 `註記` 呈現（程式不自行判定停牌原因）；不涵蓋鉅額交易（TPEx 註明）。
+
+---
+
+## 3. 個股 adjusted 價格（Yahoo Finance，`yfinance`）
+
+### 3.1 存取方式（已核實）
+
+- 套件：`yfinance` 1.8.0（`pyproject.toml` 既有依賴，本任務未新增依賴），於專案 `.venv` 執行。
+- 呼叫：`yf.Ticker(symbol).history(start=START, end=END_EXCLUSIVE, auto_adjust=False, actions=True)`；`end` 為**排除**（程式傳 `end + 1 天`）。
+- 代號對應：上市 `2330.TW`、上櫃 `6488.TWO`（依 `universe_stocks.market`；未知時先試 `.TW`，無資料才試 `.TWO`）。
+- 實際回傳欄位：`Open, High, Low, Close, Adj Close, Volume, Dividends, Stock Splits`，index 為台北時區日期（`Asia/Taipei`）。
+- 2026-12-27 實測（`start=2026-09-01, end=2026-12-23`）：
+  - `2330.TW`：77 列（2026-09-01～2026-12-22）；視窗內 2 次股利（2026-09-16、2026-12-10）、0 次分割；68 列 `Adj Close != Close`。
+  - `2317.TW`、`2881.TW`：77 列；視窗內無股利／分割，`Adj Close == Close`。
+  - `6488.TWO`：77 列。
+  - 例：`2330.TW` 2026-12-10 `Close=2110.0`、`Adj Close=2110.0`（最新除息日）；2026-12-09 `Close=2120.0`、`Adj Close=2113.0`；2026-12-01 `Close=2280.0`、`Adj Close=2272.47`。對應 TWSE raw `收盤價` 2026-12-22 = 2145.0（Yahoo `Close` = 2145.0 一致）。
+- 直接呼叫 Yahoo chart API（`https://query1.finance.yahoo.com/v8/finance/chart/2330.TW?...`）以純 curl（無 cookie/crumb）在 2026-12-27 回 `HTTP 429 Too Many Requests` → **不直接使用**；由 `yfinance` 處理 cookie／crumb。此行為可能隨 Yahoo 政策改變（**UNKNOWN**）。
+
+### 3.2 調整方法（`adjustment_method`）
+
+- Yahoo 的 `Adj Close` 為**向後調整**（back-adjusted）收盤價：以最新日期為基準，對歷史價格套用其後發生的股利與分割因子（實測：2026-12-10 除息 7 元後，2026-12-09 以前的 `Adj Close` 低於 `Close`，除息日之後兩者相等）。
+- 本任務的 adjusted OHLC：
+  - `close` = Yahoo `Adj Close`（`source_field = "Adj Close"`）。
+  - `open`／`high`／`low` = raw OHLC × (`Adj Close` / `Close`)（`source_field = "Open*Adj Close/Close"` 等；`Close <= 0` 或 `Adj Close` 缺值時為 NULL）。
+  - `adjustment_method = "yahoo_adj_close_ratio"`（本任務實際使用的方法，非臆測）。
+- `Dividends`／`Stock Splits` 只用於核實視窗內是否有公司行動，不寫入 `price_observations`（欄位不存在）。
+
+### 3.3 時點語義限制（重要）
+
+- **adjusted 序列不是 point-in-time**：任一歷史日期的 `Adj Close` 都使用了該日**之後**才發生的股利／分割；若在當時以 adjusted 價計算，會含有未來資訊。本任務在**每一列** adjusted 觀測加上 `quality_flags_json` 含 `adjusted_not_point_in_time`；若該列 `Adj Close != Close`（有套用後續公司行動因子）再加 `adjusted_for_subsequent_corporate_actions`。
+- `available_at` 一律 **NULL**（無法核實 Yahoo 何時、以何版本提供該調整後數值）。
+- adjusted 價格**不是可成交價**，不得當作 raw；raw 與 adjusted 以 `basis` 分欄分列保存，存取層 `load_price_observations` 不猜測 basis、不 fallback。
+- 若 `Adj Close` 缺值：adjusted 四欄皆 NULL 並加 `missing_adj_close`、`missing_source_value`（不填 0）。
+
+### 3.4 條款與速率（限制）
+
+- Yahoo Finance API 使用條款**未逐條核實**（**UNKNOWN**）；`yfinance` 為非官方包裝，無 API key、免費公開端點，可能隨時變動、限流或需要 cookie/crumb。
+- 本任務僅查詢 3 檔（+1 檔驗證）× 約 60 交易日；每次執行每檔 1 次歷史查詢，不併發。
+- 已知限制：`yfinance` 版本差異可能改變欄位名／`auto_adjust` 行為；程式在缺欄或例外時記錯誤且不寫入（不假造）；停牌日若 Yahoo 無列，報告列入 `missing_dates`（不補值）。
+
+---
+
+## 4. 本任務**未使用**的來源／資料
+
+- **未使用付費資料、未使用 FinMind token、未讀 `.env`**；`config/default_config.yaml` 的 `finmind_token` 維持 `""`。
+- 未使用 `^TWII`／`TWII`（加權股價**指數**，不含股利）作為報酬指數或任何 `benchmark_series`；程式（`validate_benchmark_series_id`）與既有 `MarketRepository` 皆直接拒絕。
+- 未使用舊 `daily_prices` 作為 `price_observations` 的數值來源或 fallback；未修改 `daily_prices`／`forward_ledger`。
+- 未使用第三方未核實資料、未繞過登入或付費牆。
+
+## 5. 試點範圍與實際執行狀態
+
+- 試點（SPEC §3.3，**合併後由 Integrator 在 canonical `main` 執行**）：`2330`、`2317`、`2881`（皆上市）；`end = 2026-12-22`；往前 60 個交易日（以 canonical DB `daily_prices` distinct `trade_date` 為準，由 `--lookback-trading-days 60` 計算 start）；`sources = raw,adjusted`。
+- 建議指令（在 canonical `projects/tw-gravity-momentum`，使用專案 venv，如 worktree `.venv`）：
+
+  ```bash
+  # benchmark（官方報酬指數；預設 2003-01-01 至今日，每曆月 1 次請求）
+  uv run --no-sync python scripts/backfill_p2_data.py benchmark \
+    --db data/tw_gm.sqlite --report-out reports/backfill_benchmark_report.json
+
+  # 或只回補至 2026-12-22
+  uv run --no-sync python scripts/backfill_p2_data.py benchmark \
+    --db data/tw_gm.sqlite --start 2003-01-01 --end 2026-12-22 \
+    --report-out reports/backfill_benchmark_report.json
+
+  # prices 試點（3 檔 × 最近 60 交易日，raw + adjusted）
+  uv run --no-sync python scripts/backfill_p2_data.py prices \
+    --db data/tw_gm.sqlite --tickers 2330,2317,2881 --end 2026-12-22 \
+    --lookback-trading-days 60 --sources raw,adjusted \
+    --report-out reports/backfill_prices_report.json
+  ```
+
+  （若 canonical 無 `.venv`，可用 `UV_PROJECT_ENVIRONMENT=<worktree>/.venv uv run --no-sync python ...`，如實記錄於 evidence。）
+- **本 worktree 未寫入 canonical DB**：上述實際回補為合併後 Integrator 步驟（目前 **NOT RUN**）。Executor 僅以唯讀 HTTP 查證（2026-12-27）並在暫存 DB 做過煙霧測試（已刪除，不進 Git／evidence）。
+- 全量 250 檔 × 2012–2026 回補**不在本任務**（後續 P2 第二階段-C）；`daily_prices` 舊口徑未修正；模型／策略仍 **NOT VERIFIED**。
+
+## 6. 未核實／UNKNOWN 清單（誠實列示）
+
+- TWSE／TPEx／Yahoo 使用條款的逐條內容與再散布授權。
+- 各端點的官方速率限制數值與正式 SLA。
+- 官方報酬指數的編製公式、基準日、歷史修訂政策，以及每日上線時間。
+- Yahoo `Adj Close` 的因子計算細節與 Yahoo 對歷史資料的修訂政策。
+- 上市／上櫃股票清單變動（停牌、下市、新上市）在 `STOCK_DAY`／`tradingStock` 的邊界行為（本次僅抽樣 2330、6488 與無資料情境）。
