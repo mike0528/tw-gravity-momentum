@@ -202,6 +202,7 @@ def test_positive_synthetic_ledger_passes_and_json_out_matches_stdout(tmp_path):
     }
     assert all(v == 0 for v in report["v2_baseline_nonnull_fields"].values())
     assert report["v2_baseline_composite_score_invalid_count"] == 0
+    assert report["v2_baseline_missed_composite_score_nonnull_count"] == 0
     # AC-2: stdout and --json-out must be identical.
     assert json_out.read_text(encoding="utf-8") == proc.stdout
 
@@ -230,16 +231,32 @@ def test_hash_rule_matches_existing_ledger_module():
     assert script_module.canonical_bytes({"payload": payload, "previous_sha256": GENESIS}) == expected_bytes
 
 
+def _missed_payload(
+    *,
+    as_of_date: str = "2026-12-22",
+    recorded_at: str = "2026-12-22T10:15:00+08:00",
+    composite_score: object = None,
+    **overrides: object,
+) -> dict:
+    """v2-baseline missed payload in the real writer format (composite_score=None)."""
+    return _make_payload(
+        as_of_date=as_of_date,
+        horizon_days=0,
+        ticker="__MISSED__",
+        record_type="missed",
+        recorded_at=recorded_at,
+        tw_data_cutoff=None,
+        us_data_cutoff=None,
+        composite_score=composite_score,
+        **overrides,
+    )
+
+
 def test_missed_record_not_subject_to_decision_time_and_cutoff_rules(tmp_path):
     payloads = [
-        _make_payload(
-            ticker="__MISSED__",
-            horizon_days=0,
-            record_type="missed",
+        _missed_payload(
             recorded_at="2026-12-22T10:15:00+08:00",
-            tw_data_cutoff=None,
-            us_data_cutoff=None,
-            composite_score=0.0,
+            composite_score=None,
         )
     ]
     entries = _build_entries(payloads)
@@ -250,10 +267,76 @@ def test_missed_record_not_subject_to_decision_time_and_cutoff_rules(tmp_path):
     assert proc.returncode == 0, proc.stdout
     report = _report(proc)
     assert report["ok"] is True
+    assert report["errors"] == []
     assert report["counts_by_record_type"] == {"missed": 1}
     assert report["decision_record_count"] == 0
     assert report["recorded_at_violation_count"] == 0
     assert report["cutoff_violation_count"] == 0
+    assert report["v2_baseline_record_count"] == 1
+    assert report["v2_baseline_composite_score_invalid_count"] == 0
+    assert report["v2_baseline_missed_composite_score_nonnull_count"] == 0
+
+
+def test_v2_baseline_missed_with_null_composite_score_passes(tmp_path):
+    # Decision + real-writer-format missed (composite_score=None) in one ledger.
+    payloads = [
+        _make_payload(as_of_date="2026-12-21", recorded_at="2026-12-21T08:04:58+08:00",
+                      tw_data_cutoff="2026-12-18", us_data_cutoff="2026-12-18"),
+        _missed_payload(as_of_date="2026-12-22", recorded_at="2026-12-22T10:15:00+08:00"),
+    ]
+    entries = _build_entries(payloads)
+    jsonl, head = _write_case(tmp_path, entries=entries)
+
+    proc = _run_cli(jsonl, head)
+
+    assert proc.returncode == 0, proc.stdout
+    report = _report(proc)
+    assert report["ok"] is True
+    assert report["error_count"] == 0
+    assert report["errors"] == []
+    assert report["counts_by_record_type"] == {"decision": 1, "missed": 1}
+    assert report["decision_record_count"] == 1
+    assert report["v2_baseline_record_count"] == 2
+    assert report["v2_baseline_composite_score_invalid_count"] == 0
+    assert report["v2_baseline_missed_composite_score_nonnull_count"] == 0
+    assert all(v == 0 for v in report["v2_baseline_nonnull_fields"].values())
+
+
+@pytest.mark.parametrize("value", [0.0, 1.0, -0.25, 0, 1, False, True, "0.5", [], {}])
+def test_v2_baseline_missed_with_nonnull_composite_score_rejected(tmp_path, value):
+    payloads = [_missed_payload(composite_score=value)]
+    entries = _build_entries(payloads)
+    jsonl, head = _write_case(tmp_path, entries=entries)
+
+    proc = _run_cli(jsonl, head)
+
+    assert proc.returncode != 0
+    report = _report(proc)
+    assert report["ok"] is False
+    assert report["v2_baseline_missed_composite_score_nonnull_count"] == 1
+    # missed null-composite rule must not leak into the decision counter.
+    assert report["v2_baseline_composite_score_invalid_count"] == 0
+    errors = _errors_starting(report, "v2_baseline_missed_composite_score_nonnull: line 1")
+    assert errors
+    assert f"got {value!r}" in errors[0]
+    assert not _errors_starting(report, "v2_baseline_composite_score_invalid")
+
+
+def test_v2_baseline_missed_still_requires_null_module_fields(tmp_path):
+    payloads = [_missed_payload(module_g=0.1, score_h=1.0)]
+    entries = _build_entries(payloads)
+    jsonl, head = _write_case(tmp_path, entries=entries)
+
+    proc = _run_cli(jsonl, head)
+
+    assert proc.returncode != 0
+    report = _report(proc)
+    assert report["ok"] is False
+    assert report["v2_baseline_missed_composite_score_nonnull_count"] == 0
+    assert report["v2_baseline_nonnull_fields"]["module_g"] == 1
+    assert report["v2_baseline_nonnull_fields"]["score_h"] == 1
+    assert _errors_starting(report, "v2_baseline_nonnull_field: line 1: field module_g")
+    assert _errors_starting(report, "v2_baseline_nonnull_field: line 1: field score_h")
 
 
 def test_recorded_at_on_other_date_is_not_flagged_for_0900_rule(tmp_path):
@@ -438,8 +521,29 @@ def test_v2_baseline_composite_score_must_be_numeric(tmp_path):
     assert proc.returncode != 0
     report = _report(proc)
     assert report["v2_baseline_composite_score_invalid_count"] == 2
+    assert report["v2_baseline_missed_composite_score_nonnull_count"] == 0
     assert _errors_starting(report, "v2_baseline_composite_score_invalid: line 1")
     assert _errors_starting(report, "v2_baseline_composite_score_invalid: line 2")
+    assert not _errors_starting(report, "v2_baseline_missed_composite_score_nonnull")
+
+
+@pytest.mark.parametrize("value", [None, True, False, "0.512345", [0.5], {"v": 0.5}])
+def test_v2_baseline_decision_composite_score_non_numeric_rejected(tmp_path, value):
+    payloads = [_make_payload(record_type="decision", composite_score=value)]
+    entries = _build_entries(payloads)
+    jsonl, head = _write_case(tmp_path, entries=entries)
+
+    proc = _run_cli(jsonl, head)
+
+    assert proc.returncode != 0
+    report = _report(proc)
+    assert report["ok"] is False
+    assert report["v2_baseline_composite_score_invalid_count"] == 1
+    assert report["v2_baseline_missed_composite_score_nonnull_count"] == 0
+    errors = _errors_starting(report, "v2_baseline_composite_score_invalid: line 1")
+    assert errors
+    assert f"got {value!r}" in errors[0]
+    assert not _errors_starting(report, "v2_baseline_missed_composite_score_nonnull")
 
 
 @pytest.mark.parametrize("recorded_at", ["2026-12-22T09:00:00+08:00", "2026-12-22T09:30:00+08:00"])

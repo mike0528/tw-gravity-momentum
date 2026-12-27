@@ -2,9 +2,9 @@
 
 P1 前瞻帳本「連續 5 個交易日觀察期」的完成條件、每日盤前執行流程與唯讀審計工具說明。
 
-- 依據：`docs/reference/plan_v4.md` §5（P1 完成條件）、舊 `HANDOFF.md`（2026-12-22）、`AGENTS.md` §4.1、核准 SPEC `TASK-20261226-006`（`ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/02_SPEC.md`）。
-- 更新日：2026-12-26（`TASK-20261226-006`）。
-- **狀態提醒**：截至 2026-12-26，P1 觀察期仍為 **`INCOMPLETE`（1/5 交易日）**。審計工具與本手冊就緒**不等於**觀察期完成；後續每個交易日仍需依本手冊執行與記錄。
+- 依據：`docs/reference/plan_v4.md` §5（P1 完成條件）、舊 `HANDOFF.md`（2026-12-22）、`AGENTS.md` §4.1、核准 SPEC `TASK-20261226-006`（`ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/02_SPEC.md`）、核准 SPEC `TASK-20261227-008`（`ai-factory/tasks/tw-gravity-momentum/TASK-20261227-008/02_SPEC.md`）。
+- 更新日：2026-12-27（`TASK-20261227-008`：驗證器已接受真實 writer 的 `missed`（`composite_score=null`），移除舊的「`--missed` 會導致審計 FAIL」警示；手冊原建於 2026-12-26 `TASK-20261226-006`）。
+- **狀態提醒**：截至 2026-12-27，P1 觀察期仍為 **`INCOMPLETE`（1/5 交易日）**。審計工具與本手冊就緒**不等於**觀察期完成；後續每個交易日仍需依本手冊執行與記錄。
 
 ## 1. P1 完成條件
 
@@ -40,8 +40,9 @@ P1 前瞻帳本「連續 5 個交易日觀察期」的完成條件、每日盤�
    - 逾時（09:00 後）或事後**不得**補寫 `decision`（包括以 `--decision-date` 指定過去日期，或使用 `--allow-late`）；請改走第 3 步如實記錄漏跑。
 3. **若當日漏跑：如實記錄 `missed`**
    - `uv run --no-sync twgm-ledger --missed "<原因>"`（例：`--missed "未在 09:00 前完成寫入"`）。
-   - 寫入一筆 `record_type=missed`、`ticker=__MISSED__`、`horizon_days=0`；該日計入觀察日。若該日已有紀錄則不重複寫入。
+   - 寫入一筆 `record_type=missed`、`ticker=__MISSED__`、`horizon_days=0`、`composite_score=null`；該日計入觀察日。若該日已有紀錄則不重複寫入。
    - 補記過去漏跑日：加 `--decision-date <該交易日>`（仍只寫 `missed`，不是 `decision`）。
+   - 驗證器自 `TASK-20261227-008` 起接受 `v2-baseline` 的 `missed`（`composite_score=null`）並計入觀察日／`streak_days`；`missed` 若帶非 `null` 的 `composite_score` 會被驗證器以 `v2_baseline_missed_composite_score_nonnull` 拒絕。
 4. **檢查鏈與觀察期狀態**
    - `uv run --no-sync twgm-ledger --verify`（SQLite 與 JSONL 鏈、筆數／鏈頭一致性）。
    - `uv run --no-sync python scripts/audit_p1_observation.py`（唯讀審計，見 §4）。`status` 在累積 5 個連續交易日前應為 `INCOMPLETE`，達標為 `COMPLETE`；若為 `FAIL`，依報告 `errors` 回報 Lead／Owner，**不得自行修改或刪除帳本資料**。
@@ -50,7 +51,7 @@ P1 前瞻帳本「連續 5 個交易日觀察期」的完成條件、每日盤�
 
 - stdlib-only（不需 `.venv` 也可用系統 Python 3 執行；專案內建議 `uv run --no-sync python ...`）。
 - 唯讀：以 SQLite URI `mode=ro&immutable=1` 開啟 DB、只下 SELECT／PRAGMA 查詢；不寫 DB／JSONL／head、不產生 `-wal`／`-shm`；不連網、不讀 `.env`、不讀舊工作區。
-- 呼叫既有 `scripts/verify_forward_ledger_export.py --jsonl ... --head ...`（子行程、唯讀；規則未改）驗證 JSONL 與 head。
+- 呼叫既有 `scripts/verify_forward_ledger_export.py --jsonl ... --head ...`（子行程、唯讀）驗證 JSONL 與 head。自 `TASK-20261227-008` 起該驗證器對 `v2-baseline` 依 `record_type` 區分 `composite_score` 規則：`decision` 要求有限數值（非 `null`、非 `bool`），`missed` 要求 `null`（非 `null` 則報 `v2_baseline_missed_composite_score_nonnull`）；其餘欄位與雜湊鏈規則不變。
 
 ```bash
 uv run --no-sync python scripts/audit_p1_observation.py \
@@ -87,12 +88,12 @@ uv run --no-sync python scripts/audit_p1_observation.py \
 - **交易日曆 proxy**：只用 `daily_prices` 的 distinct `trade_date`，沒有外部交易日曆；資料同步落後時無法得知其後交易日。
 - **`mode=ro&immutable=1` 不讀非空 `-wal`**：審計請在寫入者結束後執行（`twgm-ledger` 結束時會關閉連線並 checkpoint）。若 DB 旁有非空 `-wal` 或 `-shm`，報告 `notes` 會標 `wal_present`／`shm_present`，此時結果可能未含 WAL 內容。
 - **空帳本**：`forward_ledger` 0 筆且 JSONL／head 無資料時視為「尚未開始」：`empty_ledger: true`、`verify_ok: true`、`status: INCOMPLETE`；既有驗證器對空檔的原始錯誤（`jsonl_missing`／`jsonl_empty`／`head_missing`）保留在 `verify_errors`。
-- **已知跨任務問題（未修改，已回報 Lead／Owner）**：`tw_gm.validation.ledger.record_missed_forward_run` 寫入的 `v2-baseline` missed 紀錄 `composite_score` 為 `NULL`，而既有 `scripts/verify_forward_ledger_export.py` 對所有 `v2-baseline` 紀錄要求 `composite_score` 為有限數值。因此實際寫入一筆 `missed` 後，審計會因 `verify_ok: false`（`v2_baseline_composite_score_invalid`）判為 `FAIL`，直到該不一致由另案處理。正式觀察期若需要 `missed`，請先回報 Lead。
+- **`missed` 紀錄的 `composite_score`（`TASK-20261227-008` 已修正）**：`tw_gm.validation.ledger.record_missed_forward_run` 寫入的 `v2-baseline` missed 紀錄 `composite_score` 為 `null`（漏跑日沒有分數）。`scripts/verify_forward_ledger_export.py` 自 `TASK-20261227-008` 起對 `v2-baseline` 依 `record_type` 區分：`decision` 仍要求 `composite_score` 為有限數值（否則 `v2_baseline_composite_score_invalid`），`missed` 要求 `composite_score` 為 `null`（非 `null` 則報 `v2_baseline_missed_composite_score_nonnull` 並計入 `v2_baseline_missed_composite_score_nonnull_count`）。因此 `--missed` 可如實記錄並計入觀察日／`streak_days`，不再導致審計 `FAIL`；修正前的「`--missed` 會導致審計 FAIL」警示已移除。
 - 審計工具與測試通過**不等於** P1 觀察期完成，也不代表策略有效；目前狀態如實為 `INCOMPLETE`（1/5 日）。
 
 ## 8. 相關檔案
 
-- 核准 SPEC：`ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/02_SPEC.md`
+- 核准 SPEC：`ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/02_SPEC.md`、`ai-factory/tasks/tw-gravity-momentum/TASK-20261227-008/02_SPEC.md`
 - 審計工具與測試：`scripts/audit_p1_observation.py`、`tests/test_audit_p1_observation.py`
-- 既有驗證器（規則未改）：`scripts/verify_forward_ledger_export.py`
+- 既有驗證器：`scripts/verify_forward_ledger_export.py`（`TASK-20261227-008` 起 `v2-baseline` 依 `record_type` 區分 `composite_score`：`decision` 為有限數值、`missed` 為 `null`）
 - 驗證與進度文件：`docs/VALIDATION.md`、`docs/ROADMAP.md`、`MEMORY.md`

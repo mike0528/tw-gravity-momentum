@@ -13,15 +13,16 @@ duplicate keys can be constructed at all.
 Note on synthetic ``missed`` rows
 ---------------------------------
 ``tw_gm.validation.ledger.record_missed_forward_run`` writes
-``composite_score = None`` for a ``v2-baseline`` missed row, while the existing
-verifier ``scripts/verify_forward_ledger_export.py`` requires a finite numeric
-``composite_score`` for every ``v2-baseline`` payload. The positive fixtures
-therefore use ``composite_score = 0.0`` for missed rows (same as the existing
-verifier's own fixtures) so the export verification passes. The current
-behaviour for a real-writer-format missed row is pinned by
-``test_real_writer_missed_row_with_null_composite_score_fails_verifier`` and
-flagged to Lead (out of scope: neither the verifier nor the ledger writer is
-modified by this task).
+``composite_score = None`` for a ``v2-baseline`` missed row.
+``scripts/verify_forward_ledger_export.py`` distinguishes ``record_type`` for
+``v2-baseline``: ``decision`` requires a finite numeric ``composite_score``,
+while ``missed`` requires ``composite_score`` to be null (a non-null value is
+reported as ``v2_baseline_missed_composite_score_nonnull``). The fixtures use
+the real-writer format (``composite_score = None`` for missed rows); the
+behaviour is pinned by
+``test_real_writer_missed_row_with_null_composite_score_passes_verifier`` and
+``test_missed_row_with_nonnull_composite_score_fails_verifier``
+(``TASK-20261227-008``).
 """
 
 from __future__ import annotations
@@ -186,8 +187,9 @@ def _missed_payload(
     as_of_date: str,
     *,
     model_version: str = "v2-baseline",
-    composite_score: object = 0.0,
+    composite_score: object = None,
 ) -> dict:
+    """Missed payload in the real writer format (composite_score=None)."""
     return _make_payload(
         as_of_date=as_of_date,
         model_version=model_version,
@@ -857,7 +859,7 @@ def test_jsonl_head_mismatch_fails(tmp_path):
 def test_sqlite_head_differs_from_jsonl_fails(tmp_path):
     jsonl_entries = _build_entries(_five_day_payloads())
     db_payloads = _five_day_payloads()
-    db_payloads[-1]["composite_score"] = 0.999999
+    db_payloads[0]["composite_score"] = 0.999999
     db_entries = _build_entries(db_payloads)
     assert db_entries[-1]["entry_sha256"] != jsonl_entries[-1]["entry_sha256"]
 
@@ -1300,18 +1302,49 @@ def test_non_empty_wal_sidecar_is_noted(tmp_path):
     assert wal.exists()
 
 
-def test_real_writer_missed_row_with_null_composite_score_fails_verifier(tmp_path):
-    """Pins current cross-task behaviour (flagged to Lead, not fixed here).
+def test_real_writer_missed_row_with_null_composite_score_passes_verifier(tmp_path):
+    """A real-writer-format missed row (composite_score=None) passes and counts.
 
     ``tw_gm.validation.ledger.record_missed_forward_run`` writes a v2-baseline
-    missed payload with ``composite_score = None``, while the existing
-    ``scripts/verify_forward_ledger_export.py`` requires a finite numeric
-    ``composite_score`` for every v2-baseline payload. The audit follows the
-    SPEC: ``verify_ok`` false -> FAIL.
+    missed payload with ``composite_score = None``. Since
+    ``TASK-20261227-008`` the export verifier accepts that (the missed
+    null-composite rule) so the audit counts the missed day in
+    ``missed_days`` / ``observed_days`` / ``streak_days`` instead of failing.
     """
     payloads = [
         _decision_payload("2026-12-14"),
         _missed_payload("2026-12-15", composite_score=None),
+    ]
+    case = _setup_case(
+        tmp_path,
+        payloads=payloads,
+        trade_dates=("2026-12-14", "2026-12-15"),
+    )
+
+    proc = _run_cli(case)
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    report = _report(proc)
+    assert report["status"] == "INCOMPLETE"  # 2 < target 5
+    assert report["sqlite_chain_ok"] is True
+    assert report["verify_ok"] is True
+    assert report["verify_errors"] == []
+    assert report["chains_match"] is True
+    assert report["errors"] == []
+    assert report["observed_days"] == 2
+    assert report["streak_days"] == 2
+    assert report["decision_days"] == 1
+    assert report["missed_days"] == 1
+    assert report["missed_dates"] == ["2026-12-15"]
+    assert report["missed_rows"] == 1
+    assert report["missing_trading_days"] == []
+
+
+def test_missed_row_with_nonnull_composite_score_fails_verifier(tmp_path):
+    """A missed row with a non-null composite_score is rejected -> FAIL."""
+    payloads = [
+        _decision_payload("2026-12-14"),
+        _missed_payload("2026-12-15", composite_score=0.0),
     ]
     case = _setup_case(
         tmp_path,
@@ -1329,6 +1362,9 @@ def test_real_writer_missed_row_with_null_composite_score_fails_verifier(tmp_pat
     assert report["chains_match"] is False
     assert _errors_starting(report, "verification_failed:")
     assert any(
+        "v2_baseline_missed_composite_score_nonnull" in e for e in report["verify_errors"]
+    )
+    assert not any(
         "v2_baseline_composite_score_invalid" in e for e in report["verify_errors"]
     )
 
