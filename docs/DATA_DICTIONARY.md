@@ -30,7 +30,13 @@
 | `turnover_twd` | REAL | 成交金額 |
 | `pe_ratio`、`pb_ratio`、`dividend_yield` | REAL | 估值（PE/PB 僅約 774～810 筆非空，僅近期快照） |
 
-現況：2022-12-15～2026-12-21（970 日）。TASK-20261226-003（P2 第一階段）已新增獨立新表 `price_observations`（見 §11）承載 raw／adjusted 分離的價格觀測；**舊 `daily_prices` 原樣保留，不刪除、不改寫、不回填，也不把舊 `close` 猜成 raw 或 adjusted**，既有讀取者（模型／回測／CLI）尚未切換到新表。
+現況（canonical DB 唯讀實查，2026-12-27；`TASK-20261227-010` 合併後同步完成）：`2022-12-15`～`2026-12-24`（973 日、270,280 列；12-21 277 列、12-22～12-24 各 250 列）。TASK-20261226-003（P2 第一階段）已新增獨立新表 `price_observations`（見 §11）承載 raw／adjusted 分離的價格觀測；**舊 `daily_prices` 原樣保留，不刪除、不改寫、不回填，也不把舊 `close` 猜成 raw 或 adjusted**，既有讀取者（模型／回測／CLI）尚未切換到新表。
+
+- **交易日曆差異（`TASK-20261227-011` 查證，2026-12-27；詳見 `docs/TRADING_CALENDAR_NOTES.md`、`docs/P2_DATA_SOURCES.md` §7）**：
+  - `2026-10-23` 為**颱風休市非交易日**（TWSE 官方新聞稿：薔琵颱風、臺北市政府停止上班），但 `daily_prices` **有 285 列**——全部 `volume=0`、`turnover_twd=0`、`open=high=low=close`（等於 10-22 收盤）、`pe_ratio` 為 NULL；與 Yahoo `auto_adjust=True` 對 10-23 回傳的平坦零成交量列一致（`_extract_ohlcv` 只跳過 `close <= 0`）。**未修正、未刪除**。
+  - `2026-10-26`（光復節補假）、`2026-12-25`（行憲紀念日）為官方休市日，`daily_prices` 無列（與官方一致）。
+  - `daily_prices` **缺官方交易日 `2025-08-01`**（TWSE `MFI94U` 52,997.73、`STOCK_DAY` 2330 有交易；`daily_chips` 當日 270 列），原因 **UNKNOWN**；**未修正**。
+  - 因此 `daily_prices` distinct `trade_date` **不是**官方交易日曆（同時多 1 個非交易日、少 1 個官方交易日）；P2-C 應以官方 `benchmark_series` `TAIEX_TOTAL_RETURN` 日期為交易日曆（`docs/P2_DATA_SOURCES.md` §7.4），`daily_prices` 不得作唯一日曆來源。
 
 ## 3. `daily_chips`
 
@@ -124,7 +130,7 @@
 
 ## 11. `price_observations`（P2 新增，TASK-20261226-003）
 
-價格觀測表：同一 ticker／日／欄位可同時保存不同口徑（raw／adjusted）、來源與版本；只新增表，不動舊 `daily_prices`。`TASK-20261226-007` 新增回補 CLI `scripts/backfill_p2_data.py prices` 與模組 `src/tw_gm/data/price_backfill.py`（來源核實見 `docs/P2_DATA_SOURCES.md`），合併（merge `89af35b`）後已由 Integrator 在 canonical `main` 完成 3 檔（`2330`、`2317`、`2881`）× 最近 60 交易日（`end = 2026-12-22`）的 raw＋adjusted 試點：**1,428 列**（`2026-09-24`～`2026-12-22`；raw/twse 708 列＝3 檔 × 59 日 × 4 欄、adjusted/yahoo 720 列＝3 檔 × 60 日 × 4 欄；`data_version=backfill-20261227`；`value IS NULL` 0 列、`available_at` 全 NULL；raw 各少 `2026-10-23` 1 日，未補值）。詳見任務 `TASK-20261226-007/evidence/DATA_BACKFILL_REPORT.md`。
+價格觀測表：同一 ticker／日／欄位可同時保存不同口徑（raw／adjusted）、來源與版本；只新增表，不動舊 `daily_prices`。`TASK-20261226-007` 新增回補 CLI `scripts/backfill_p2_data.py prices` 與模組 `src/tw_gm/data/price_backfill.py`（來源核實見 `docs/P2_DATA_SOURCES.md`），合併（merge `89af35b`）後已由 Integrator 在 canonical `main` 完成 3 檔（`2330`、`2317`、`2881`）× 最近 60 交易日（`end = 2026-12-22`）的 raw＋adjusted 試點：**1,428 列**（`2026-09-24`～`2026-12-22`；raw/twse 708 列＝3 檔 × 59 日 × 4 欄、adjusted/yahoo 720 列＝3 檔 × 60 日 × 4 欄；`data_version=backfill-20261227`；`value IS NULL` 0 列、`available_at` 全 NULL；raw 各少 `2026-10-23` 1 日，未補值）。詳見任務 `TASK-20261226-007/evidence/DATA_BACKFILL_REPORT.md`。`TASK-20261227-011`（2026-12-27 唯讀查證）於 §2／§11／§12／§13 加註交易日曆差異（`2026-10-23` 為颱風休市非交易日、`2025-08-01` 為 `daily_prices` 缺口），未改資料；詳見 `docs/TRADING_CALENDAR_NOTES.md`。
 
 | 欄位 | 型別／預設 | 說明 |
 | --- | --- | --- |
@@ -149,6 +155,7 @@
 - `data_version` 範例：`backfill-20261227`（預設＝`backfill-`＋擷取日；可用 `--data-version` 指定）。同一 data_version 重跑為 upsert（不重複列）；不同 data_version 各自保存。
 - `quality_flags_json` 例：`["missing_source_value"]`（來源缺值，value 為 NULL）、`["twse_note:除息"]`、adjusted 列固定含 `adjusted_not_point_in_time`，若 `Adj Close != Close` 再加 `adjusted_for_subsequent_corporate_actions`，缺 Adj Close 加 `missing_adj_close`。
 - **限制**：`daily_prices` 舊口徑（raw／adjusted 混寫、無來源）未修正，讀取者（模型／回測／CLI）尚未切換到 `price_observations`；全量 250 檔回補未執行；adjusted 價格的時點語義限制見 `docs/P2_DATA_SOURCES.md` §3.3。
+- **交易日曆註記（`TASK-20261227-011`，2026-12-27）**：raw 各少 `2026-10-23` 1 日**是正確的**——10-23 為颱風休市非交易日（官方新聞稿，見 `docs/TRADING_CALENDAR_NOTES.md`），不是 TWSE 資料缺漏；adjusted／yahoo 在 `2026-10-23` 的 12 列（3 檔 × 4 欄，`close` 等於 10-22）是 Yahoo 回傳的平坦零成交量列（非真實交易，仍標 `adjusted_not_point_in_time`）。`TASK-20261226-007` 報告的 `missing_dates: ["2026-10-23"]` 係以 `daily_prices` 日期作日曆 proxy 所致；P2-C 的 `missing_dates` 應以官方交易日曆（建議 `benchmark_series` `TAIEX_TOTAL_RETURN`）計算。
 
 存取（`src/tw_gm/db/repository.py`）：
 - `upsert_price_observations(rows)`：只寫新表（`INSERT ... ON CONFLICT ... DO UPDATE`）；先驗證 `field`／`basis` 值域與必填欄位，非法值整批拒絕（`ValueError`）；NaN／None → NULL。
@@ -170,6 +177,7 @@
 - 系列 ID 約定：`TAIEX_TOTAL_RETURN` 只能來自含息報酬指數；**`^TWII`／`TWII`（價格版、不含股利）不得寫入 `benchmark_series`，也不得混入 `TAIEX_TOTAL_RETURN`**（存取層與 `validate_benchmark_series_id` 直接拒絕）。
 - 實際來源代號與版本（`TASK-20261226-007`）：`series_id = TAIEX_TOTAL_RETURN`、`source = twse_taiex_total_return`、`data_version` 預設 `twse_mfi94u-YYYYMMDD`（擷取日，可用 `--data-version` 覆寫）、`fetched_at` 為 `+08:00` 時間戳、`value` 為官方收盤指數點數（缺值 NULL＋`quality_flags_json`，不填 0）。同一 data_version 重跑為 upsert；不同 data_version 各自保存。交叉核對：TWSE `MI_INDEX?type=IND` 的 `報酬指數(臺灣證券交易所)` 表 `發行量加權股價報酬指數` 2026-12-22 = 89,551.66，與 MFI94U 同日值一致（2026-12-27 實測）。
 - `src/tw_gm/db/benchmark.py`（離線、不連網；依 SPEC §3.2「或同風格模組」置於 `db/`，原因見任務 03_DELIVERY）：`parse_benchmark_csv(path, series_id, source, data_version, fetched_at)` 解析正規化 CSV（至少 `trade_date`、`value` 兩欄；`trade_date` 為 `YYYY-MM-DD`；`value` 空白 → NULL，不以 0 代替；缺欄／非法日期／重複日期／非數值 → `BenchmarkCsvError`，不靜默覆蓋）；`upsert_benchmark_series(repo, rows)`、`load_benchmark_series(repo, series_id, ...)`。
+- **交易日曆註記（`TASK-20261227-011`，2026-12-27）**：`TAIEX_TOTAL_RETURN` 的日期集合即官方集中市場交易日曆（`MFI94U` 月檔實際日期；實測 2026-10 19 列無 10-23、無 10-26；2026-12 18 列至 12-24、無 12-25；2003-01 19 列、2005-01 21 列、2012-01 15 列、2022-12 22 列、2026-11 21 列與 `docs/P2_DATA_SOURCES.md` §1.2 一致），且能反映臨時休市（2026-10-23）。與 `daily_prices` 全期日期集合差異：`daily_prices` 有而 `benchmark_series` 無者僅 `2026-10-23`（285 列）；`benchmark_series` 有而 `daily_prices` 無者僅 `2025-08-01`。P2-C 建議以本表日期作交易日曆權威來源（`docs/P2_DATA_SOURCES.md` §7.4、`docs/TRADING_CALENDAR_NOTES.md`）。本任務未改動任何資料。
 - `src/tw_gm/data/taiex_total_return.py`（`TASK-20261226-007`）：`fetch_taiex_total_return(start, end)` 逐月抓取並正規化（ROC 日期 → `YYYY-MM-DD`、去逗號）、`parse_mfi94u_month` 嚴格驗證（缺欄／非法日期／重複日期／非數值／日期不屬請求月份 → 錯誤；缺值 → NULL）、`build_benchmark_rows` 驗證 `series_id`（拒絕 `^TWII`／`TWII`）與 `+08:00` `fetched_at`、`backfill_benchmark` 經既有 `upsert_benchmark_series` 寫入並產生報告 JSON（`ok`、`mode`、`source`、`series_id`、`rows_fetched`、`rows_written`、`date_range`、`errors`、`dry_run`、`report_out`）；支援 `--dry-run`（不開 DB、不寫入）、`--start`／`--end`（預設 2003-01-01 至今日）、`--data-version`、`--report-out`。單月失敗記入 `errors`、其餘月份仍可寫入（狀態 `PARTIAL`）；全部失敗則不寫入（`FAILED`）。
 
 ## 13. coverage 清冊（`twgm-coverage`）
@@ -182,3 +190,4 @@
 - 預設值不是觀測值：`daily_chips.day_trade_ratio`、`daily_chips.gov_bank_est_net` 僅計「非 NULL 且非 0」（schema DEFAULT 0.0 不算），全為預設值時標 `EMPTY`。
 - 舊表欄位（如 `daily_prices` 的價格欄）`note` 標示「舊 daily_prices 未區分 raw/adjusted（basis unknown）」；`macro_series.^TWII` 標示為價格指數、不得替代含息報酬指數。
 - 正式 DB 的 `coverage.csv` 已於 `TASK-20261226-007` 合併後由 Integrator 在 canonical `main` 重新產生：`reports/coverage.csv` **9,492 列**（回補前 9,469 列；`reports/` 不進 Git）。`price_observations` 24 列分組（3 檔 × raw/adjusted × 4 欄，`coverage_pct=100.0`、status `OK`，raw 組 59 列、adjusted 組 60 列，`2026-09-24`～`2026-12-22`）；`benchmark_series` 1 列（`TAIEX_TOTAL_RETURN`，`2003-01-02`～`2026-12-24`，5,902 列，`coverage_pct=100.0`、status `OK`）。整體 status：`OK=6454, PARTIAL=1858, EMPTY=673, MISSING=507`（`daily_prices` 等既有表之 EMPTY／MISSING 未變，屬後續任務）。摘要見任務 `TASK-20261226-007/evidence/DATA_BACKFILL_REPORT.md` §6。
+- **交易日曆注意事項（`TASK-20261227-011`，2026-12-27；未改 `coverage.py`）**：`coverage` 只以各表實際列數／非空數計算，**不含交易日曆檢查**；`daily_prices` 的 `2026-10-23` 非交易日列（`volume=0`）在 `coverage.csv` 中仍計入 `row_count`（`volume` 非空 → 不影響 `coverage_pct` 的 `OK` 判定），`daily_prices` 缺 `2025-08-01` 也不會被 `coverage` 標出。P2-C 若要以官方交易日曆計算缺口，需另加欄位或報表（屬 P2-C 設計，本任務未實作）。

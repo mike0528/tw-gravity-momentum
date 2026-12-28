@@ -3,33 +3,35 @@
 P1 前瞻帳本「連續 5 個交易日觀察期」的完成條件、每日盤前執行流程與唯讀審計工具說明。
 
 - 依據：`docs/reference/plan_v4.md` §5（P1 完成條件）、舊 `HANDOFF.md`（2026-12-22）、`AGENTS.md` §4.1、核准 SPEC `TASK-20261226-006`（`ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/02_SPEC.md`）、核准 SPEC `TASK-20261227-008`（`ai-factory/tasks/tw-gravity-momentum/TASK-20261227-008/02_SPEC.md`）、核准 SPEC `TASK-20261227-010`（`ai-factory/tasks/tw-gravity-momentum/TASK-20261227-010/02_SPEC.md`：`twgm-sync --no-universe-refresh`、補記漏跑日與每日盤前排程）。
-- 更新日：2026-12-27（`TASK-20261227-010`：§3 每日流程第 1 步改為 `twgm-sync --no-finmind --no-universe-refresh`、新增 §3.1「每日盤前排程」；`TASK-20261227-009` 合併 `120fb03`：文件同步；`TASK-20261227-008`：驗證器已接受真實 writer 的 `missed`（`composite_score=null`），移除舊的「`--missed` 會導致審計 FAIL」警示；手冊原建於 2026-12-26 `TASK-20261226-006`）。
-- **狀態提醒**：截至 `TASK-20261227-009` 合併（merge `120fb03`，2026-12-27），P1 觀察期仍為 **`INCOMPLETE`（1/5 交易日）**，`daily_prices` 最新交易日仍為 `2026-12-22`。審計工具與本手冊就緒**不等於**觀察期完成；後續每個交易日仍需依本手冊執行與記錄。`TASK-20261227-010`（核准 SPEC；合併後由 Integrator 在 canonical `main` 實際同步新資料與補記漏跑日、由 Lead 建立每日盤前排程）的實際結果寫入 `ai-factory/tasks/tw-gravity-momentum/TASK-20261227-010/evidence/`；本檔不預寫未來數字。
+- 更新日：2026-12-28（`TASK-20261227-011` 同步：§1 第 4 點加註交易日曆 proxy 風險、§2 現況更新為 010 合併後實際數字與 2026-12-28 missed、§3.1 補首次觸發結果、§6／§7 更新；`TASK-20261227-010` 已合併 `fd55440`：§3 每日流程第 1 步為 `twgm-sync --no-finmind --no-universe-refresh`、§3.1 每日盤前排程；`TASK-20261227-009` 合併 `120fb03`：文件同步；`TASK-20261227-008`：驗證器已接受真實 writer 的 `missed`（`composite_score=null`），移除舊的「`--missed` 會導致審計 FAIL」警示；手冊原建於 2026-12-26 `TASK-20261226-006`）。
+- **狀態提醒**：截至 2026-12-28（台北時間 12:21），P1 觀察期為 **`INCOMPLETE`（`observed_days: 4`、`streak_days: 3`；4/5 日＝1 `decision`＋3 `missed`）**，`forward_ledger` 693 筆，`daily_prices` 最新交易日為 `2026-12-24`（`data_stale`：下次盤前需先同步補入 `2026-12-28` 收盤資料）。`TASK-20261227-010` 已合併（merge `fd55440`）並由 Integrator 在 canonical `main` 完成實際同步與補記漏跑日（`2026-12-23`、`2026-12-24`），Lead 已建立每日盤前排程；2026-12-28 首次觸發子代理因模型路由冷卻失敗，Lead 已如實記 `missed`。詳見 `ai-factory/tasks/tw-gravity-momentum/TASK-20261227-010/evidence/P1_RESTORE_REPORT.md` 與 `evidence/daily/2026-12-28.md`。審計工具與本手冊就緒**不等於**觀察期完成；後續每個交易日仍需依本手冊執行與記錄。
 
 ## 1. P1 完成條件
 
 1. **連續 5 個交易日**成功寫入（`record_type=decision`），或如實記錄漏跑（`record_type=missed`）；`missed` 日**計入**觀察日。
 2. **重跑不重複**：唯一鍵 `(as_of_date, model_version, horizon_days, ticker)` 不得重複；同一日期不得同時有 `decision` 與 `missed`。
 3. **雜湊鏈驗證通過**：SQLite `forward_ledger` 逐筆鏈（自 64 個 `0` 起）與 JSONL／`daily_head.json` 的筆數與鏈頭一致；`verify_forward_ledger_export.py` 回報 `ok: true`。
-4. 觀察日以 `daily_prices` 的 distinct `trade_date` 作**交易日曆 proxy**：自最早的 ledger 日期起，依交易日順序連續計算，遇第一個缺漏即停止（`streak_days`）。
+4. 觀察日以 `daily_prices` 的 distinct `trade_date` 作**交易日曆 proxy**：自最早的 ledger 日期起，依交易日順序連續計算，遇第一個缺漏即停止（`streak_days`）。**已知限制（`TASK-20261227-011` 查證）**：`daily_prices` 含非交易日 `2026-10-23`（颱風休市，285 列 `volume=0`）且缺官方交易日 `2025-08-01`，故 proxy 不是官方交易日曆；目前 ledger 自 `2026-12-22` 起，未受影響。P2-C 或後續任務應改以官方交易日曆（建議 `benchmark_series` `TAIEX_TOTAL_RETURN` 日期；見 `docs/TRADING_CALENDAR_NOTES.md`、`docs/P2_DATA_SOURCES.md` §7.4）。
 5. 全部成立 → `scripts/audit_p1_observation.py` 回報 `status: COMPLETE`（`streak_days >= target_days`，預設 5）；無失敗但未達標 → `INCOMPLETE`；任一鏈／完整性／重複鍵／混合日期／無法讀取問題 → `FAIL`。
 
-## 2. 現況（截至 `TASK-20261227-009` 合併 `120fb03`，2026-12-27，canonical `main`，唯讀盤點）
+## 2. 現況（截至 2026-12-28 12:21，canonical `main` HEAD `fd55440`，唯讀盤點）
 
 | 項目 | 現況 |
 | --- | --- |
-| `data/tw_gm.sqlite` `forward_ledger` | 690 筆；只有 `as_of_date = 2026-12-22` 一天、`model_version = v2-baseline`、全部 `record_type = decision`（230 檔 × 20/60/252）；無 `missed` |
+| `data/tw_gm.sqlite` `forward_ledger` | **693 筆**：`as_of_date = 2026-12-22` 690 筆 `decision`（`model_version = v2-baseline`、230 檔 × 20/60/252）＋`missed` 3 筆（`2026-12-23`、`2026-12-24`、`2026-12-28` 各 1 筆，`ticker=__MISSED__`、`horizon_days=0`、`composite_score=null`） |
 | `forward_ledger_outcomes` | 0 筆 |
-| `daily_prices` | 269,780 筆；最新 `trade_date = 2026-12-22` |
-| `ledger/forward_ledger.jsonl`／`ledger/daily_head.json` | 690 行；鏈頭 `8f91a002…88339`；SQLite 與 JSONL 鏈一致 |
-| 觀察進度 | `observed_days: 1`、`streak_days: 1`、`status: INCOMPLETE`（尚缺 4 個交易日） |
+| `daily_prices` | 270,280 筆、973 日（`2022-12-15`～`2026-12-24`）；最新 `trade_date = 2026-12-24`（`data_stale`：`2026-12-28` 收盤尚未同步） |
+| `daily_chips` | 257,352 筆；最新 `2026-12-24`（`2026-12-23` 籌碼未補，屬既有行為） |
+| `benchmark_series`（`TAIEX_TOTAL_RETURN`） | 5,902 筆；最新 `2026-12-24` |
+| `ledger/forward_ledger.jsonl`／`ledger/daily_head.json` | 693 行／1,405,892 bytes（2026-12-28 12:21 實測）；鏈頭 `2990eb072ca3b75c…`；SQLite 與 JSONL 鏈一致（`chains_match: true`） |
+| 觀察進度 | `status: INCOMPLETE`、`observed_days: 4`、`streak_days: 3`、`decision_days: 1`、`missed_days: 3`（4/5 日；`streak_days` 因 `daily_prices` 尚無 `2026-12-28` 列而停在 3，待下次 sync 補入後重算） |
 
-- 合併後由 Integrator 在 canonical `main` 實際執行審計，結果寫入 `ai-factory/tasks/tw-gravity-momentum/TASK-20261226-006/evidence/P1_OBSERVATION_REPORT.md` 與 `p1_observation_report.json`；本檔數字以該報告為準。`TASK-20261227-008` 合併後（merge `bae2388`）再次唯讀審計結果相同：`status: INCOMPLETE`、`observed_days: 1`、`streak_days: 1`、`sqlite_rows: 690`、`chains_match: true`、`errors: []`（見 `TASK-20261227-008/evidence/p1_observation_report_after_fix.json`）。`TASK-20261227-009` 合併後（merge `120fb03`）canonical `main` 測試 274 passed，唯讀審計結果不變（`checked_at 2026-12-27T19:03:01+08:00`、`status: INCOMPLETE`、`observed_days: 1`、`streak_days: 1`、`sqlite_rows: 690`、`chains_match: true`、`errors: []`、`data_latest_trade_date: 2026-12-22`；見 `TASK-20261227-009/evidence/p1_observation_report_after_doc_sync.json`）。
-- **尚未發生的變更**：`TASK-20261227-010`（核准 SPEC）合併後才會由 Integrator 在 canonical `main` 實際同步新資料、對漏跑交易日補記 `missed` 並重新審計（見該任務 `evidence/P1_RESTORE_REPORT.md`）；在此之前上表仍為現況，本檔不預寫未來數字。
+- 歷程（皆有 evidence）：`TASK-20261226-006` 合併後審計 `INCOMPLETE`（1/5 日、690 筆、`daily_prices` 最新 `2026-12-22`）；`TASK-20261227-008`（merge `bae2388`）與 `009`（merge `120fb03`）後結果不變；**`TASK-20261227-010` 合併（merge `fd55440`，2026-12-27）後由 Integrator 在 canonical `main` 實際執行**：備份 → `twgm-sync --no-finmind --no-universe-refresh`（`universe_stocks` 不變；`daily_prices` 269,780 → 270,280，新增 `2026-12-23`、`2026-12-24` 各 250 列）→ 補記 `2026-12-23`、`2026-12-24` 2 筆 `missed`（690 → 692 筆）→ 審計 `status: INCOMPLETE`、`observed_days: 3`、`streak_days: 3`（見 `TASK-20261227-010/evidence/P1_RESTORE_REPORT.md`）。**2026-12-28** 每日盤前 automation 首次觸發（08:15）子代理因模型路由冷卻（RateLimit）失敗、未執行任何步驟；Lead 於 12:21 如實記錄 `2026-12-28` `missed`（692 → 693 筆，未補寫 `decision`、未用 `--allow-late`；見 `TASK-20261227-010/evidence/daily/2026-12-28.md`），審計 `status: INCOMPLETE`、`observed_days: 4`、`streak_days: 3`、`missed_dates: [2026-12-23, 2026-12-24, 2026-12-28]`、`errors: []`、`notes` 含 `data_stale`。
+- 本檔數字以 `TASK-20261227-010/evidence/P1_RESTORE_REPORT.md` 與 `TASK-20261227-010/evidence/daily/2026-12-28.md` 為準；後續交易日結果寫入同目錄 `daily/<YYYY-MM-DD>.md`。
 
 ## 3. 每日盤前流程（台北時間 09:00 前）
 
-> 以下為後續每日的標準操作；`TASK-20261226-006` 本身**不執行**任何寫入指令（不跑 `twgm-sync`／`twgm-ledger`）。Owner 已核准 `TASK-20261227-010` SPEC 恢復 P1 每日執行（`twgm-sync --no-universe-refresh`、補記漏跑日與每日盤前排程）；實際同步與補記由合併後 Integrator 執行（見該任務 `evidence/`）。
+> 以下為後續每日的標準操作；`TASK-20261226-006` 本身**不執行**任何寫入指令（不跑 `twgm-sync`／`twgm-ledger`）。`TASK-20261227-010`（已合併 `fd55440`）恢復 P1 每日執行（`twgm-sync --no-universe-refresh`、補記漏跑日與每日盤前排程）；實際同步與補記已由 Integrator 於合併後在 canonical `main` 執行（見該任務 `evidence/P1_RESTORE_REPORT.md`），2026-12-28 起由每日盤前 automation（或手動備援）依本節執行。
 
 1. **先確認當日資料已同步**
    - `uv run --no-sync twgm-sync --no-finmind --no-universe-refresh`
@@ -76,6 +78,7 @@ P1 前瞻帳本「連續 5 個交易日觀察期」的完成條件、每日盤�
 
   已逾 09:00 時，第 2 行改為 `uv run --no-sync twgm-ledger --missed "<原因>"`（只寫 `missed`，不補 `decision`）。
 - **限制**：排程依賴 OpenCode 與本機環境開啟；**環境未開（關機、睡眠、未啟動 OpenCode）時不會觸發**，該日可能成為漏跑日，需手動依上列備援執行或如實記 `missed`。排程不保證未來交易日自動成功。
+- **首次觸發結果（2026-12-28 08:15，如實記錄）**：automation `aut_2b735d4de001F28fFktdahN3l4` 於 `2026-12-28T08:15:00+08:00` 觸發（`runCount: 1`、`nextDueAt 2026-12-29T08:15:00+08:00`），但子代理 session 因模型路由冷卻（`AI.Error.RateLimit`）失敗、未執行任何步驟（未 sync、未寫 `decision`／`missed`）；Lead 於 12:21 依上列「已逾 09:00」規則以 `twgm-ledger --missed` 如實記錄 `2026-12-28`（未補寫 `decision`、未用 `--allow-late`），審計 `observed_days: 4`、`streak_days: 3`、`errors: []`。詳見 `ai-factory/tasks/tw-gravity-momentum/TASK-20261227-010/evidence/daily/2026-12-28.md`。
 
 ## 4. 唯讀審計工具：`scripts/audit_p1_observation.py`
 
@@ -109,18 +112,18 @@ uv run --no-sync python scripts/audit_p1_observation.py \
 
 ## 6. 先同步新資料提醒
 
-- canonical `data/tw_gm.sqlite` 的 `daily_prices` 最新交易日截至 `TASK-20261227-009` 合併（`120fb03`）仍為 **2026-12-22**。要繼續 **2026-12-23（含）之後**的交易日，**必須先同步新資料**：`uv run --no-sync twgm-sync --no-finmind --no-universe-refresh`（Owner 已核准 `TASK-20261227-010` SPEC 恢復每日執行；合併後由 Integrator 在 canonical `main` 實際同步與補記漏跑日，結果見該任務 `evidence/`）。
+- canonical `data/tw_gm.sqlite` 的 `daily_prices` 最新交易日截至 2026-12-28 12:21 為 **2026-12-24**（`TASK-20261227-010` 合併後同步補入 `2026-12-23`、`2026-12-24`；`2026-12-28` 收盤尚未同步，審計 `notes` 有 `data_stale`）。要繼續 **2026-12-29（含）之後**的交易日，**必須先同步新資料**：`uv run --no-sync twgm-sync --no-finmind --no-universe-refresh`（每日盤前 automation 或手動備援；不得省略 `--no-universe-refresh`）。
 - 審計只以現有 `daily_prices` 判定交易日曆：`data_latest_trade_date` 會明示資料最新日；若資料落後，`notes` 會出現 `calendar_limit`（日曆 proxy 只到資料最新日，之後交易日未知）或 `data_stale`（資料最新日早於 `calendar_end`）。
 - 若 ledger 日期晚於資料最新日，`streak_days` 會是 0（無法確認該日是否為交易日），**不得**視為已完成；未同步不會被誤判為完成。
 
 ## 7. 已知限制與待決
 
-- **交易日曆 proxy**：只用 `daily_prices` 的 distinct `trade_date`，沒有外部交易日曆；資料同步落後時無法得知其後交易日。
+- **交易日曆 proxy**：只用 `daily_prices` 的 distinct `trade_date`，沒有外部交易日曆；資料同步落後時無法得知其後交易日。**`TASK-20261227-011` 查證（2026-12-27，`docs/TRADING_CALENDAR_NOTES.md`）**：`daily_prices` 含非交易日 `2026-10-23`（颱風休市，285 列 `volume=0`）、缺官方交易日 `2025-08-01`，故 proxy 與官方交易日曆不一致；目前 ledger 自 `2026-12-22` 起未受影響，後續應改以官方 `benchmark_series` `TAIEX_TOTAL_RETURN` 日期為準（P2-C 或另案）。
 - **每日盤前排程**：OpenCode automation（週一至週五 08:15 台北時間）依賴 OpenCode 與環境開啟，未開不觸發；不保證自動成功（見 §3.1）。
 - **`mode=ro&immutable=1` 不讀非空 `-wal`**：審計請在寫入者結束後執行（`twgm-ledger` 結束時會關閉連線並 checkpoint）。若 DB 旁有非空 `-wal` 或 `-shm`，報告 `notes` 會標 `wal_present`／`shm_present`，此時結果可能未含 WAL 內容。
 - **空帳本**：`forward_ledger` 0 筆且 JSONL／head 無資料時視為「尚未開始」：`empty_ledger: true`、`verify_ok: true`、`status: INCOMPLETE`；既有驗證器對空檔的原始錯誤（`jsonl_missing`／`jsonl_empty`／`head_missing`）保留在 `verify_errors`。
 - **`missed` 紀錄的 `composite_score`（`TASK-20261227-008` 已修正）**：`tw_gm.validation.ledger.record_missed_forward_run` 寫入的 `v2-baseline` missed 紀錄 `composite_score` 為 `null`（漏跑日沒有分數）。`scripts/verify_forward_ledger_export.py` 自 `TASK-20261227-008` 起對 `v2-baseline` 依 `record_type` 區分：`decision` 仍要求 `composite_score` 為有限數值（否則 `v2_baseline_composite_score_invalid`），`missed` 要求 `composite_score` 為 `null`（非 `null` 則報 `v2_baseline_missed_composite_score_nonnull` 並計入 `v2_baseline_missed_composite_score_nonnull_count`）。因此 `--missed` 可如實記錄並計入觀察日／`streak_days`，不再導致審計 `FAIL`；修正前的「`--missed` 會導致審計 FAIL」警示已移除。
-- 審計工具與測試通過**不等於** P1 觀察期完成，也不代表策略有效；目前狀態如實為 `INCOMPLETE`（1/5 日）。
+- 審計工具與測試通過**不等於** P1 觀察期完成，也不代表策略有效；目前狀態如實為 `INCOMPLETE`（`observed_days: 4`、`streak_days: 3`；4/5 日＝1 `decision`＋3 `missed`，2026-12-28 12:21）。
 
 ## 8. 相關檔案
 
@@ -129,3 +132,4 @@ uv run --no-sync python scripts/audit_p1_observation.py \
 - 同步選項（`--no-universe-refresh`）：`src/tw_gm/data/pipeline.py`（`DataPipeline.sync_all(refresh_universe=...)`）、`src/tw_gm/cli.py`（`cmd_sync`）、`tests/test_sync_universe_guard.py`
 - 既有驗證器：`scripts/verify_forward_ledger_export.py`（`TASK-20261227-008` 起 `v2-baseline` 依 `record_type` 區分 `composite_score`：`decision` 為有限數值、`missed` 為 `null`）
 - 驗證與進度文件：`docs/VALIDATION.md`、`docs/ROADMAP.md`、`MEMORY.md`
+- 交易日曆查證（`TASK-20261227-011`）：`docs/TRADING_CALENDAR_NOTES.md`、`docs/P2_DATA_SOURCES.md` §7

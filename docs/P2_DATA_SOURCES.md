@@ -4,6 +4,7 @@
 - 任務：`TASK-20261226-007`（SPEC §3.1）
 - 查證日期：**2026-12-27（台北時間）**
 - 查證者：Executor（唯讀 HTTP 請求／既有程式碼閱讀；未寫入任何正式 DB）
+- 後續補記：`TASK-20261227-011`（2026-12-27，唯讀查證）新增 **§7 交易日曆與缺日備註**（2026-10-23／10-26／12-25 官方依據、`daily_prices` 差異與 P2-C 建議）；詳細查證紀錄見 `docs/TRADING_CALENDAR_NOTES.md`
 - 範圍：P2 第二階段-B 試點所需的三類免費公開來源
   1. 官方「發行量加權股價報酬指數」（`TAIEX_TOTAL_RETURN`）
   2. 個股 raw 價格（TWSE／TPEx 公開資料）
@@ -76,6 +77,7 @@
 
 - 最早可取得月份：**2003-01（民國 92 年 1 月）**（已實測）；更早月份 TWSE 直接拒絕。
 - 最新資料：2026-12-27 查詢時 `202612` 已到 `2026-12-24`（當週最後交易日；2026-12-25 為行憲紀念日休市）。更新時點（每日何時上線）**UNKNOWN**（未核實精確發布時間）。
+- **抽樣覆核（`TASK-20261227-011`，2026-12-27 以 canonical `benchmark_series` 逐月比對，全部一致）**：上表六個月列數與端點值（`200301` 19 列、`200501` 21 列、`201201` 15 列、`202212` 22 列、`202611` 21 列、`202612` 18 列；端點值 `2003-01-02` 4,524.92、`2003-01-28` 5,015.69、`2026-11-02` 103,873.24、`2026-11-30` 95,092.04、`2026-12-01` 96,064.46、`2026-12-24` 88,099.85）皆與 canonical DB 相同，無需更正；另補 `202610`：19 列（`2026-10-01`～`2026-10-30`，**無 10-23、無 10-26**，見 §7）。
 - 指數基準日／編製公式細節：**UNKNOWN**（未逐項核實；本任務只使用官方公布之收盤指數點數，不自行重算）。
 - 與另一官方端點交叉核對：`https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261222&type=IND&response=json` 的「報酬指數(臺灣證券交易所)」表列 `發行量加權股價報酬指數 = 89,551.66`，與 MFI94U `2026-12-22` 值 `89,551.66` 一致（2026-12-27 實測）。此端點為**單日**查詢（一日一請求），本任務未採用，只作交叉核對。
 
@@ -241,6 +243,7 @@
   （若 canonical 無 `.venv`，可用 `UV_PROJECT_ENVIRONMENT=<worktree>/.venv uv run --no-sync python ...`，如實記錄於 evidence。）
 - **實際回補已完成（合併後）**：`TASK-20261226-007` 合併（merge `89af35b`）後由 Integrator 在 canonical `main` 執行：`benchmark_series` 5,902 列（`2003-01-02`～`2026-12-24`）、`price_observations` 試點 1,428 列（3 檔 × 60 交易日，`2026-09-24`～`2026-12-22`）；詳見任務 `evidence/DATA_BACKFILL_REPORT.md`。Executor 僅以唯讀 HTTP 查證（2026-12-27）並在暫存 DB 做過煙霧測試（已刪除，不進 Git／evidence）。
 - 全量 250 檔 × 2012–2026 回補**不在本任務**（後續 P2 第二階段-C）；`daily_prices` 舊口徑未修正；模型／策略仍 **NOT VERIFIED**。
+- **補記（`TASK-20261227-011`）**：試點 `missing_dates: ["2026-10-23"]`（raw 少 1 日）已釐清——`2026-10-23` 為**颱風休市非交易日**（TWSE 官方新聞稿，見 §7），`raw`／`twse` 無該日資料正確；`adjusted`／`yahoo` 有該日 12 列（平坦零成交量列）。`missing_dates` 以 `daily_prices` distinct `trade_date` 作日曆 proxy 會把 10-23 誤列為缺日，P2-C 應改以官方交易日曆計算（§7.4）。
 
 ## 6. 未核實／UNKNOWN 清單（誠實列示）
 
@@ -249,3 +252,52 @@
 - 官方報酬指數的編製公式、基準日、歷史修訂政策，以及每日上線時間。
 - Yahoo `Adj Close` 的因子計算細節與 Yahoo 對歷史資料的修訂政策。
 - 上市／上櫃股票清單變動（停牌、下市、新上市）在 `STOCK_DAY`／`tradingStock` 的邊界行為（本次僅抽樣 2330、6488 與無資料情境）。
+
+---
+
+## 7. 交易日曆與缺日備註（`TASK-20261227-011`，2026-12-27 唯讀查證）
+
+> 完整查證紀錄（全部 URL、查詢時間、HTTP 狀態、原文摘錄、DB 唯讀盤點、已證實／推測／UNKNOWN 對照）見 **`docs/TRADING_CALENDAR_NOTES.md`**；原始回應與查詢腳本存於 `ai-factory/tasks/tw-gravity-momentum/TASK-20261227-011/evidence/`。本節僅摘要，不重複全文。
+
+### 7.1 結論（官方來源）
+
+| 日期 | 星期 | 是否台股交易日 | 官方依據（查證 2026-12-27，+08:00） | 判定 |
+| --- | :---: | --- | --- | --- |
+| **2026-10-23** | 五 | **否（休市）** | TWSE 新聞稿 2026-10-22「臺灣證券交易所集中交易市場115年10月23日休市一天」：**薔琵颱風來襲、臺北市政府宣布全體公教機關停止上班 → 集中交易市場全日休市**；TWSE `MFI94U`／`FMTQIK`／`STOCK_DAY` 與 TPEx `tradingStock` 2026-10 月檔均無 10-23 列 | **已證實（官方）**；年度開休市日曆**不含**此日（臨時休市） |
+| **2026-10-26** | 一 | **否（休市）** | TWSE「115 年市場開休市日期」：臺灣光復暨金門古寧頭大捷紀念日（10-25 逢日）**10-26 補假**；TWSE／TPEx 2026-10 月檔無 10-26 列 | **已證實（官方）** |
+| **2026-12-25** | 五 | **否（休市）** | TWSE「115 年市場開休市日期」：**行憲紀念日依規定放假 1 日**；TWSE／TPEx 2026-12 月檔最後資料日為 12-24 | **已證實（官方）** |
+
+- 關鍵 URL（皆 HTTP 200，查詢時間 2026-12-27 19:17～19:19 +08:00）：
+  - `https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json&date=20260101`（2026 年度日曆；不帶 `date` 或帶 `queryYear=2026` 會回 2027 年度）
+  - `https://openapi.twse.com.tw/v1/news/newsList`（命中 1151022「臺灣證券交易所集中交易市場115年10月23日休市一天」）→ `https://www.twse.com.tw/rwd/zh/news/newsDetail?response=json&id=8a8216d6a0fa351b01a1638507a10203` → 新聞稿 PDF `https://www.twse.com.tw/staticFiles/news/news/tsecnews/8a8216d6a0fa351b01a1638507940202.pdf`（原文：「由於薔琵颱風來襲，臺北市政府宣布全體公教機關停止上班，115 年 10 月 23 日集中交易市場全日休市，當日應屆交割款券順延辦理。」）
+  - `https://www.twse.com.tw/rwd/zh/TAIEX/MFI94U?response=json&date=20261001`（19 列，無 10-23、無 10-26）、`...date=20261201`（18 列至 12-24，無 12-25）
+  - `https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY?response=json&date=20261001&stockNo=2330`、`...date=20261201&stockNo=2330`
+  - `https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?response=json&date=20261001`、`...date=20261201`
+  - `https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?code=6488&date=2026/10/01&response=json`、`...date=2026/12/01&response=json`（月檔日期同上；TPEx 休市公告原文未取得 → **UNKNOWN**）
+- **UNKNOWN**：TPEx 休市公告原文與櫃買休市原因（僅以 TPEx 官方個股月檔無該日交易資料為證，屬推測與集中市場同因）；Yahoo 為何對 10-23 回傳平坦零成交量列而對 10-26／12-25 不補列；`daily_prices` 缺 `2025-08-01` 之原因；TWSE `MFI94U` 歷史修訂政策與每日上線時間；臨時休市是否有專用程式化公告端點。
+
+### 7.2 各來源日期差異（canonical DB 唯讀實查，2026-12-27）
+
+| 來源 | 2026-10-23 | 2026-10-26 | 2026-12-25 | 其他差異 |
+| --- | --- | --- | --- | --- |
+| 官方日曆／官方月檔（`benchmark_series` `TAIEX_TOTAL_RETURN`，TWSE `MFI94U`） | 無列 | 無列 | 無列 | 官方交易日集合 |
+| `daily_prices`（舊口徑） | **有 285 列**：全部 `volume=0`、`turnover_twd=0`、`open=high=low=close`（＝10-22 收盤，285/285）；全表唯一「當日 volume 合計 0」的日期 | 無列（與官方一致） | 無列（與官方一致；最新 `2026-12-24`） | **缺 `2025-08-01`**（官方交易日，`MFI94U` 52,997.73、`STOCK_DAY` 2330 有交易） |
+| `price_observations` raw／`twse`（3 檔試點） | 無列（正確） | 無列 | 無列 | — |
+| `price_observations` adjusted／`yahoo` | **有 12 列**（3 檔 × 4 欄，`close` 等於 10-22） | 無列 | 無列 | — |
+| Yahoo（`yfinance` 唯讀實測，4 檔） | **有列**：`O=H=L=C=前日收盤`、`Volume=0` | 無列 | 無列 | — |
+
+- **已證實（數值比對）＋機制推論**：`daily_prices` 的 10-23 列符合 Yahoo `auto_adjust=True` 回傳的平坦零成交量列（`2330` 10-22／10-23／10-27 的 OHLC 與 Yahoo `Adj Close` 比例換算一致、`turnover_twd = volume × adj_close` 與 `src/tw_gm/data/us_macro.py` `_extract_ohlcv` 公式一致），且官方快照無 10-23 資料 → 推測由 `UsMacroClient.fetch_tw_stock_history_yf()`（`auto_adjust=True`，`_extract_ohlcv` 只跳過 `close <= 0`）寫入。10-26 缺列：Yahoo 與官方月檔皆無 10-26 資料（已證實），當時同步執行紀錄不存在（機制為**推測**）。
+- **`daily_prices` 的日期集合不是官方交易日曆**：＝「TWSE／TPEx 最新快照日」∪「Yahoo 回傳日」，因此同時有「非交易日有列（2026-10-23）」與「官方交易日缺列（2025-08-01）」。`daily_prices` 的 10-23 列**未修正**（本任務只記錄）。
+- `TASK-20261226-007` 的 `missing_dates: ["2026-10-23"]` 是日曆 proxy 造成的偽缺日（P1 審計 `scripts/audit_p1_observation.py` 的 `calendar_source = daily_prices` 同樣有把 10-23 當交易日的風險；目前 ledger 自 2026-12-22 起，未受影響）。
+
+### 7.3 官方日曆 vs `daily_prices` 差異對照（後續任務參考）
+
+- 官方交易日曆建議權威來源：**`benchmark_series` `TAIEX_TOTAL_RETURN` 的日期集合**（TWSE `MFI94U` 官方月檔，2003-01-02 起、5,902 日、已全歷史回補；能反映臨時休市——10-23 不在年度日曆但 `MFI94U` 無該日）；輔以 TWSE 年度開休市日曆（僅預定假日，**不含**臨時休市）與 TWSE 新聞稿（臨時休市）、TPEx `tradingStock` 實際日期交叉核對。
+- **不採用** `daily_prices` distinct `trade_date` 或 Yahoo 日期作交易日曆。
+
+### 7.4 對 P2 第二階段-C 的建議（本任務不執行）
+
+1. `missing_dates` 改以官方交易日集合（建議 `benchmark_series` `TAIEX_TOTAL_RETURN`，限請求期間）減「該檔該來源實際有資料的日期」計算；非官方交易日（2026-10-23、2026-10-26、2026-12-25）**不列入** `missing_dates`；官方交易日無資料才列（例如 `daily_prices` 的 2025-08-01、或個股停牌日需另行區分）。
+2. `daily_prices` 的 `2026-10-23`（285 列、`volume=0`、OHLC 全等）：**標記／隔離、不直接刪除**；下游讀取與 coverage 以官方日曆排除，或另案以 type C/D 任務加註 quality flag／遷移（需 Owner 核准 SPEC）。`daily_prices` 缺 `2025-08-01`：另案以官方 `STOCK_DAY` 補入 `price_observations`（raw），或至少記錄為已知缺口。
+3. 讀取者切換到 `price_observations`／`benchmark_series` 時，價格對齊、報酬計算與 coverage 一律以官方交易日曆對齊；不以 `daily_prices` 當日曆、不猜測 basis。
+4. P2-C SPEC 請引用本節與 `docs/TRADING_CALENDAR_NOTES.md`；`coverage.csv` 是否加「日曆差異」欄位屬 P2-C 設計。
