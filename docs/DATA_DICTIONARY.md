@@ -37,6 +37,7 @@
   - `2026-10-26`（光復節補假）、`2026-12-25`（行憲紀念日）為官方休市日，`daily_prices` 無列（與官方一致）。
   - `daily_prices` **缺官方交易日 `2025-08-01`**（TWSE `MFI94U` 52,997.73、`STOCK_DAY` 2330 有交易；`daily_chips` 當日 270 列），原因 **UNKNOWN**；**未修正**。
   - 因此 `daily_prices` distinct `trade_date` **不是**官方交易日曆（同時多 1 個非交易日、少 1 個官方交易日）；P2-C 應以官方 `benchmark_series` `TAIEX_TOTAL_RETURN` 日期為交易日曆（`docs/P2_DATA_SOURCES.md` §7.4），`daily_prices` 不得作唯一日曆來源。
+- **舊口徑處理與讀取者切換設計（`TASK-20261227-013`，設計、未實作）**：讀寫者完整盤點、舊口徑混寫證據（`pe_ratio` 分布、`2330` 跨日口徑變換等）、方案 A／B／C 比較、5 階段切換計畫與 L3 待決清單見 **`docs/P2_PRICE_MIGRATION_PLAN.md`**。該文件為設計；讀取者尚未切換、`daily_prices` 尚未修正、`twgm-sync` 仍寫入混口徑 `daily_prices`。
 
 ## 3. `daily_chips`
 
@@ -165,6 +166,7 @@
 存取（`src/tw_gm/db/repository.py`）：
 - `upsert_price_observations(rows)`：只寫新表（`INSERT ... ON CONFLICT ... DO UPDATE`）；先驗證 `field`／`basis` 值域與必填欄位，非法值整批拒絕（`ValueError`）；NaN／None → NULL。
 - `load_price_observations(ticker=None, start_date=None, end_date=None, basis=None, field=None, source=None, data_version=None)`：只讀新表，**不 fallback 到 `daily_prices`**；`basis=None` 時不猜測，回傳所有 basis 並保留 `basis` 欄位，由呼叫者明確篩選。
+- **讀取者切換設計（`TASK-20261227-013`，設計、未實作）**：`price_observations` 目前**尚無生產讀取者**（模型／回測／帳本／Dashboard 仍讀 `daily_prices` 與 `macro_series.^TWII`）；影響分析、方案比較與分階段切換計畫見 `docs/P2_PRICE_MIGRATION_PLAN.md`。
 
 ## 12. `benchmark_series`（P2 新增，TASK-20261226-003）
 
@@ -184,6 +186,7 @@
 - `src/tw_gm/db/benchmark.py`（離線、不連網；依 SPEC §3.2「或同風格模組」置於 `db/`，原因見任務 03_DELIVERY）：`parse_benchmark_csv(path, series_id, source, data_version, fetched_at)` 解析正規化 CSV（至少 `trade_date`、`value` 兩欄；`trade_date` 為 `YYYY-MM-DD`；`value` 空白 → NULL，不以 0 代替；缺欄／非法日期／重複日期／非數值 → `BenchmarkCsvError`，不靜默覆蓋）；`upsert_benchmark_series(repo, rows)`、`load_benchmark_series(repo, series_id, ...)`。
 - **交易日曆註記（`TASK-20261227-011`，2026-12-27）**：`TAIEX_TOTAL_RETURN` 的日期集合即官方集中市場交易日曆（`MFI94U` 月檔實際日期；實測 2026-10 19 列無 10-23、無 10-26；2026-12 18 列至 12-24、無 12-25；2003-01 19 列、2005-01 21 列、2012-01 15 列、2022-12 22 列、2026-11 21 列與 `docs/P2_DATA_SOURCES.md` §1.2 一致），且能反映臨時休市（2026-10-23）。與 `daily_prices` 全期日期集合差異：`daily_prices` 有而 `benchmark_series` 無者僅 `2026-10-23`（285 列）；`benchmark_series` 有而 `daily_prices` 無者僅 `2025-08-01`。P2-C 建議以本表日期作交易日曆權威來源（`docs/P2_DATA_SOURCES.md` §7.4、`docs/TRADING_CALENDAR_NOTES.md`）。本任務未改動任何資料。
 - `src/tw_gm/data/taiex_total_return.py`（`TASK-20261226-007`）：`fetch_taiex_total_return(start, end)` 逐月抓取並正規化（ROC 日期 → `YYYY-MM-DD`、去逗號）、`parse_mfi94u_month` 嚴格驗證（缺欄／非法日期／重複日期／非數值／日期不屬請求月份 → 錯誤；缺值 → NULL）、`build_benchmark_rows` 驗證 `series_id`（拒絕 `^TWII`／`TWII`）與 `+08:00` `fetched_at`、`backfill_benchmark` 經既有 `upsert_benchmark_series` 寫入並產生報告 JSON（`ok`、`mode`、`source`、`series_id`、`rows_fetched`、`rows_written`、`date_range`、`errors`、`dry_run`、`report_out`）；支援 `--dry-run`（不開 DB、不寫入）、`--start`／`--end`（預設 2003-01-01 至今日）、`--data-version`、`--report-out`。單月失敗記入 `errors`、其餘月份仍可寫入（狀態 `PARTIAL`）；全部失敗則不寫入（`FAILED`）。
+- **讀取者切換設計（`TASK-20261227-013`，設計、未實作）**：`benchmark_series` 目前**尚無生產讀取者**（回測／帳本基準仍讀 `macro_series.^TWII`）；是否改讀 `TAIEX_TOTAL_RETURN` 與切換階段見 `docs/P2_PRICE_MIGRATION_PLAN.md`（§5–§8）。
 
 ## 13. coverage 清冊（`twgm-coverage`）
 
@@ -197,3 +200,4 @@
 - 正式 DB 的 `coverage.csv` 已於 `TASK-20261226-007` 合併後由 Integrator 在 canonical `main` 重新產生：`reports/coverage.csv` **9,492 列**（回補前 9,469 列；`reports/` 不進 Git）。`price_observations` 24 列分組（3 檔 × raw/adjusted × 4 欄，`coverage_pct=100.0`、status `OK`，raw 組 59 列、adjusted 組 60 列，`2026-09-24`～`2026-12-22`）；`benchmark_series` 1 列（`TAIEX_TOTAL_RETURN`，`2003-01-02`～`2026-12-24`，5,902 列，`coverage_pct=100.0`、status `OK`）。整體 status：`OK=6454, PARTIAL=1858, EMPTY=673, MISSING=507`（`daily_prices` 等既有表之 EMPTY／MISSING 未變，屬後續任務）。摘要見任務 `TASK-20261226-007/evidence/DATA_BACKFILL_REPORT.md` §6。
 - **交易日曆注意事項（`TASK-20261227-011`，2026-12-27；未改 `coverage.py`）**：`coverage` 只以各表實際列數／非空數計算，**不含交易日曆檢查**；`daily_prices` 的 `2026-10-23` 非交易日列（`volume=0`）在 `coverage.csv` 中仍計入 `row_count`（`volume` 非空 → 不影響 `coverage_pct` 的 `OK` 判定），`daily_prices` 缺 `2025-08-01` 也不會被 `coverage` 標出。P2-C 若要以官方交易日曆計算缺口，需另加欄位或報表（屬 P2-C 設計，本任務未實作）。
 - **全量回補後 coverage 重跑（`TASK-20261227-012` 設計；尚未執行）**：合併後由 Integrator 在 canonical `main` 執行 `uv run --no-sync twgm-coverage --db data/tw_gm.sqlite --out reports/coverage.csv`（`reports/` 不進 Git），摘要 `price_observations` 分組（250 檔 × raw／adjusted × 4 欄預期約 2,000 列分組，實際以輸出為準）、`benchmark_series` 與整體 status 分布，寫入 `TASK-20261227-012/evidence/coverage_summary.txt` 與 `FULL_BACKFILL_REPORT.md`；`coverage.py` 未改、仍不含交易日曆檢查（同 011 註記）。**實際列數與 status 分布以合併後 evidence 為準，本文件不預先宣稱。**
+- **讀取者切換設計（`TASK-20261227-013`，設計、未實作）**：`coverage` 目前只讀各表現況，不含交易日曆檢查；若切換後要以官方交易日曆計算缺口、或標記 `daily_prices` 為 legacy，屬後續任務設計，見 `docs/P2_PRICE_MIGRATION_PLAN.md`（§3、§6 階段 4）。
