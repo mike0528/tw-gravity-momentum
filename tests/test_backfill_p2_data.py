@@ -1500,6 +1500,144 @@ def test_prices_cli_source_failure_exit_1(tmp_path, monkeypatch, capsys, cli):
     assert sqlite_rows(db, "SELECT COUNT(*) FROM price_observations") == [(0,)]
 
 
+def test_parse_tickers_file_skips_comments_blank_lines_and_dedupes(tmp_path, cli):
+    path = tmp_path / "batch-01.txt"
+    path.write_text(
+        "# batch 01\n"
+        "\n"
+        "2330\n"
+        "  2317  # inline comment\n"
+        "2881\n"
+        "2330\n"
+        "   \n"
+        "# trailing comment\n",
+        encoding="utf-8",
+    )
+    assert cli.parse_tickers_file(str(path)) == ["2330", "2317", "2881"]
+
+
+def test_parse_tickers_file_errors_are_clear(tmp_path, cli):
+    missing = tmp_path / "missing.txt"
+    with pytest.raises(ValueError, match="cannot read file"):
+        cli.parse_tickers_file(str(missing))
+    empty = tmp_path / "empty.txt"
+    empty.write_text("\n# only comments\n   \n", encoding="utf-8")
+    with pytest.raises(ValueError, match="no tickers found"):
+        cli.parse_tickers_file(str(empty))
+    bad = tmp_path / "bad.txt"
+    bad.write_text("# header\n2330\n\nABC\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"line 4"):
+        cli.parse_tickers_file(str(bad))
+    two_per_line = tmp_path / "two.txt"
+    two_per_line.write_text("2330 2317\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"line 1"):
+        cli.parse_tickers_file(str(two_per_line))
+
+
+def test_prices_cli_tickers_file_writes_same_as_tickers(tmp_path, monkeypatch, capsys, cli):
+    db = _cli_env(tmp_path, monkeypatch)
+    tickers_file = tmp_path / "batch.txt"
+    tickers_file.write_text("# batch\n2330  # main\n\n", encoding="utf-8")
+    out = tmp_path / "reports" / "prices_from_file.json"
+    code = cli.main([
+        "prices", "--db", str(db), "--tickers-file", str(tickers_file),
+        "--start", "2026-12-01", "--end", "2026-12-03",
+        "--sources", "raw,adjusted", "--data-version", "dv-cli", "--sleep-sec", "0", "--report-out", str(out),
+    ])
+    captured = capsys.readouterr()
+    assert code == 0
+    report = json.loads(captured.out)
+    assert out.read_text(encoding="utf-8") == captured.out
+    assert report["ok"] is True and report["mode"] == "prices"
+    assert report["tickers"] == ["2330"]
+    assert report["rows_fetched"] == 24 and report["rows_written"] == 24
+    obs = MarketRepository(db).load_price_observations(ticker="2330")
+    assert len(obs) == 24
+    assert set(obs["basis"]) == {"raw", "adjusted"}
+
+
+def test_prices_cli_tickers_file_dry_run_writes_nothing(tmp_path, monkeypatch, capsys, cli):
+    db = _cli_env(tmp_path, monkeypatch)
+    before = sha256(db)
+    tickers_file = tmp_path / "batch.txt"
+    tickers_file.write_text("2330\n", encoding="utf-8")
+    code = cli.main([
+        "prices", "--db", str(db), "--tickers-file", str(tickers_file),
+        "--start", "2026-12-01", "--end", "2026-12-03", "--dry-run", "--sleep-sec", "0",
+    ])
+    report = json.loads(capsys.readouterr().out)
+    assert code == 0 and report["dry_run"] is True and report["tickers"] == ["2330"]
+    assert report["rows_fetched"] == 24 and report["rows_written"] == 0
+    assert sha256(db) == before
+    assert sqlite_rows(db, "SELECT COUNT(*) FROM price_observations") == [(0,)]
+
+
+def test_prices_cli_tickers_file_multiple_tickers_and_mutual_exclusion(tmp_path, monkeypatch, capsys, cli):
+    db = _cli_env(
+        tmp_path, monkeypatch,
+        twse_rows={("2317", "202612"): _dec_twse_payload(), ("2881", "202612"): _dec_twse_payload()},
+        yahoo_days={
+            "2317.TW": [yahoo_day(d, 200.0) for d in DEC_DATES],
+            "2881.TW": [yahoo_day(d, 80.0) for d in DEC_DATES],
+        },
+    )
+    tickers_file = tmp_path / "batch.txt"
+    tickers_file.write_text("# batch\n2317\n2881\n", encoding="utf-8")
+    code = cli.main([
+        "prices", "--db", str(db), "--tickers-file", str(tickers_file),
+        "--start", "2026-12-01", "--end", "2026-12-03", "--sleep-sec", "0",
+    ])
+    report = json.loads(capsys.readouterr().out)
+    assert code == 0 and report["ok"] is True
+    assert report["tickers"] == ["2317", "2881"]
+    assert list(report["by_ticker"]) == ["2317", "2881"]
+    assert report["rows_written"] == 48
+
+    # --tickers and --tickers-file are mutually exclusive -> usage error (exit 2), nothing written.
+    before = sqlite_rows(db, "SELECT COUNT(*) FROM price_observations")
+    with pytest.raises(SystemExit) as exc:
+        cli.main([
+            "prices", "--db", str(db), "--tickers", "2330", "--tickers-file", str(tickers_file),
+            "--start", "2026-12-01", "--end", "2026-12-03", "--sleep-sec", "0",
+        ])
+    assert exc.value.code == 2
+    capsys.readouterr()
+    assert sqlite_rows(db, "SELECT COUNT(*) FROM price_observations") == before
+
+
+@pytest.mark.parametrize("kind", ["neither", "missing", "empty", "invalid", "both"])
+def test_prices_cli_tickers_file_usage_errors_exit_2_without_writing(tmp_path, monkeypatch, capsys, cli, kind):
+    db = _cli_env(tmp_path, monkeypatch)
+    good = tmp_path / "good.txt"
+    good.write_text("2330\n", encoding="utf-8")
+    argv = ["prices", "--db", str(db), "--start", "2026-12-01", "--end", "2026-12-03", "--sleep-sec", "0"]
+    if kind == "missing":
+        argv += ["--tickers-file", str(tmp_path / "missing.txt")]
+    elif kind == "empty":
+        empty = tmp_path / "empty.txt"
+        empty.write_text("# nothing\n\n", encoding="utf-8")
+        argv += ["--tickers-file", str(empty)]
+    elif kind == "invalid":
+        bad = tmp_path / "bad.txt"
+        bad.write_text("2330\nABC\n", encoding="utf-8")
+        argv += ["--tickers-file", str(bad)]
+    elif kind == "both":
+        argv += ["--tickers", "2330", "--tickers-file", str(good)]
+    with pytest.raises(SystemExit) as exc:
+        cli.main(argv)
+    assert exc.value.code == 2
+    capsys.readouterr()
+    assert sqlite_rows(db, "SELECT COUNT(*) FROM price_observations") == [(0,)]
+
+
+def test_prices_help_lists_tickers_file(capsys, cli):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["prices", "--help"])
+    assert exc.value.code == 0
+    out = capsys.readouterr().out
+    assert "--tickers-file" in out and "--tickers" in out
+
+
 @pytest.mark.parametrize(
     "argv",
     [
