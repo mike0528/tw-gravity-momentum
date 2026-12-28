@@ -23,6 +23,13 @@ and in that file are identical). Exit codes: 0 = ``ok`` true; 1 = ``ok`` false
 (source failure, missing DB, write failure, or report-out write failure);
 2 = usage error (argparse).
 
+``prices`` accepts either ``--tickers`` (comma-separated) or ``--tickers-file``
+(one 4-digit ticker per line, ``#`` comments and blank lines ignored; mutually
+exclusive with ``--tickers``) so that batch lists (e.g. the 10 batches of 25
+tickers for the full backfill, TASK-20261227-012) can be kept as plain files
+and replayed reproducibly. Both paths share ``price_backfill.parse_ticker_list``
+validation and the same write semantics.
+
 The CLI needs the project dependencies (pandas via the repository, requests,
 yfinance for the adjusted source) and therefore runs inside the project venv:
 
@@ -81,6 +88,34 @@ def _non_negative_float(value: str) -> float:
     return parsed
 
 
+def parse_tickers_file(path_text: str) -> list[str]:
+    """Parse ``--tickers-file``: one 4-digit ticker per line.
+
+    Blank lines are skipped; everything from ``#`` to end of line is a comment
+    (so full-line and inline comments are ignored). Each remaining line is
+    validated with ``price_backfill.validate_ticker`` (error message includes
+    the line number), then de-duplicated in order through
+    ``price_backfill.parse_ticker_list``.
+    """
+    path = Path(path_text)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"--tickers-file {path}: cannot read file: {exc}") from exc
+    tickers: list[str] = []
+    for lineno, raw_line in enumerate(text.splitlines(), start=1):
+        line = raw_line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        try:
+            tickers.append(price_backfill.validate_ticker(line))
+        except ValueError as exc:
+            raise ValueError(f"--tickers-file {path} line {lineno}: {exc}") from exc
+    if not tickers:
+        raise ValueError(f"--tickers-file {path}: no tickers found (file is empty or contains only comments)")
+    return price_backfill.parse_ticker_list(",".join(tickers))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="backfill_p2_data.py",
@@ -131,7 +166,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     prices.add_argument("--db", default="data/tw_gm.sqlite", help="SQLite database path (default: data/tw_gm.sqlite)")
-    prices.add_argument("--tickers", required=True, help="Comma-separated 4-digit tickers, e.g. 2330,2317,2881")
+    tickers_group = prices.add_mutually_exclusive_group(required=True)
+    tickers_group.add_argument("--tickers", help="Comma-separated 4-digit tickers, e.g. 2330,2317,2881")
+    tickers_group.add_argument(
+        "--tickers-file",
+        help=(
+            "Text file with one 4-digit ticker per line ('#' starts a comment, blank lines ignored); "
+            "mutually exclusive with --tickers"
+        ),
+    )
     prices.add_argument("--start", default=None, help="Start date YYYY-MM-DD (or use --lookback-trading-days)")
     prices.add_argument("--end", default=None, help="End date YYYY-MM-DD (default: latest daily_prices trade_date in the DB)")
     prices.add_argument(
@@ -196,7 +239,10 @@ def main(argv: list[str] | None = None) -> int:
         )
     else:
         try:
-            tickers = price_backfill.parse_ticker_list(args.tickers)
+            if args.tickers is not None:
+                tickers = price_backfill.parse_ticker_list(args.tickers)
+            else:
+                tickers = parse_tickers_file(args.tickers_file)
             sources = price_backfill.parse_sources_arg(args.sources)
         except ValueError as exc:
             parser.error(str(exc))
