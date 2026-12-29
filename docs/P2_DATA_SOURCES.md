@@ -5,7 +5,7 @@
 - 查證日期：**2026-12-27（台北時間）**
 - 查證者：Executor（唯讀 HTTP 請求／既有程式碼閱讀；未寫入任何正式 DB）
 - 後續補記：`TASK-20261227-011`（2026-12-27，唯讀查證）新增 **§7 交易日曆與缺日備註**（2026-10-23／10-26／12-25 官方依據、`daily_prices` 差異與 P2-C 建議）；詳細查證紀錄見 `docs/TRADING_CALENDAR_NOTES.md`
-- 後續補記：`TASK-20261227-012`（2026-12-28，P2 第二階段-C-1；Owner 2026-12-27 核准 SPEC）新增 **§8 全量 250 檔回補執行設計**（請求量／時間估計、10 批 × 25 檔與續跑、日曆注意事項）；**實際回補尚未執行**，結果以合併後 evidence 為準
+- 後續補記：`TASK-20261227-012`（P2 第二階段-C-1；Owner 2026-12-27 核准 SPEC；已合併 `2121fd0`）新增 **§8 全量 250 檔回補實際結果**（2026-12-28～29 執行 9.88 小時、10 批 × 25 檔、重試 144→55 成功／89 仍失敗、raw 162/250 `PARTIAL`、Owner 2026-12-29 選擇 (a) 待另立任務）；`TASK-20261229-001` 文件同步更新
 - 範圍：P2 第二階段-B 試點所需的三類免費公開來源
   1. 官方「發行量加權股價報酬指數」（`TAIEX_TOTAL_RETURN`）
   2. 個股 raw 價格（TWSE／TPEx 公開資料）
@@ -243,7 +243,7 @@
 
   （若 canonical 無 `.venv`，可用 `UV_PROJECT_ENVIRONMENT=<worktree>/.venv uv run --no-sync python ...`，如實記錄於 evidence。）
 - **實際回補已完成（合併後）**：`TASK-20261226-007` 合併（merge `89af35b`）後由 Integrator 在 canonical `main` 執行：`benchmark_series` 5,902 列（`2003-01-02`～`2026-12-24`）、`price_observations` 試點 1,428 列（3 檔 × 60 交易日，`2026-09-24`～`2026-12-22`）；詳見任務 `evidence/DATA_BACKFILL_REPORT.md`。Executor 僅以唯讀 HTTP 查證（2026-12-27）並在暫存 DB 做過煙霧測試（已刪除，不進 Git／evidence）。
-- 全量 250 檔 × 2012–2026 回補**不在本任務**（後續 P2 第二階段-C；`TASK-20261227-012` SPEC 已於 2026-12-27 由 Owner 核准，程式／文件製作中、**實際回補尚未執行**，設計見 §8）；`daily_prices` 舊口徑未修正；模型／策略仍 **NOT VERIFIED**。
+- 全量 250 檔 × 2012–2026 回補**不在本任務**（後續 P2 第二階段-C；`TASK-20261227-012` 已合併 `2121fd0` 並於合併後完成執行，raw 162/250 `PARTIAL`、Owner 2026-12-29 選擇 (a) 待另立任務，見 §8）；`daily_prices` 舊口徑未修正；模型／策略仍 **NOT VERIFIED**。
 - **補記（`TASK-20261227-011`）**：試點 `missing_dates: ["2026-10-23"]`（raw 少 1 日）已釐清——`2026-10-23` 為**颱風休市非交易日**（TWSE 官方新聞稿，見 §7），`raw`／`twse` 無該日資料正確；`adjusted`／`yahoo` 有該日 12 列（平坦零成交量列）。`missing_dates` 以 `daily_prices` distinct `trade_date` 作日曆 proxy 會把 10-23 誤列為缺日，P2-C 應改以官方交易日曆計算（§7.4）。
 
 ## 6. 未核實／UNKNOWN 清單（誠實列示）
@@ -305,45 +305,37 @@
 
 ---
 
-## 8. 全量 250 檔回補執行設計（`TASK-20261227-012`，2026-12-28；SPEC 已核准、回補尚未執行）
+## 8. 全量 250 檔回補實際結果（`TASK-20261227-012`，2026-12-28～2026-12-29；Owner 2026-12-27 核准 SPEC、2026-12-28 驗收並核准合併；已合併 `2121fd0`）
 
-> 本節只記錄**已核准的執行設計**與估計。**實際回補尚未執行**；實際結果（批次報告、列數、日期範圍、缺漏與失敗清單、DB 前後比對、coverage 重跑摘要）以合併後由 Integrator 在 canonical `main` 執行並寫入 `ai-factory/tasks/tw-gravity-momentum/TASK-20261227-012/evidence/FULL_BACKFILL_REPORT.md` 為準。製作階段不宣稱任何回補已完成。
+> 本節記錄**實際執行結果**（`ai-factory/tasks/tw-gravity-momentum/TASK-20261227-012/evidence/FULL_BACKFILL_REPORT.md`、`postcheck.json`、`coverage_summary.txt`）。整體 **`PARTIAL`**：adjusted（Yahoo）250/250 檔成功；raw（TWSE／TPEx）162/250 檔有資料，88 檔完全無 raw＋`2881` 僅試點 59 日 raw。
 
-### 8.1 範圍與參數
+### 8.1 範圍與參數（實際）
 
-- 對象：canonical `universe_stocks WHERE is_core_pool=1` 共 **250 檔**（TWSE 195＋TPEx 55；依 `market, ticker` 排序）；分 **10 批 × 25 檔**，清單存 `TASK-20261227-012/evidence/ticker_batches.json`（Lead 於 2026-12-27 19:30 產生，對應 canonical DB sha256 `0a89d8f1…59996`，即 `TASK-20261227-010` 後狀態；2026-12-28 的 P1 `missed` 寫入後 DB sha256 已變，執行前應再核對 `universe_stocks` 核心池清單與 `ticker_batches.json` 一致）。不修改 `universe_stocks`、不修正其與 `config/frozen_pool_v4.json` 的差異。
-- 日期範圍：`--start 2012-01-01`（Owner 已確認維持）～ `--end` = `benchmark_series` `TAIEX_TOTAL_RETURN` 最新日期（製作時現況 `2026-12-24`；執行時以實際最新官方交易日為準）。
-- 參數：`--sources raw,adjusted`、`--data-version backfill-20261227`（與 007 試點一致；重疊 3 檔同版本 upsert，不產生重複版本）、`--sleep-sec 0.8`（不降低）。
+- 對象：canonical `universe_stocks WHERE is_core_pool=1` 共 **250 檔**（TWSE 195 → TPEx 55，各市場內依代號），分 **10 批 × 25 檔**；清單存 `TASK-20261227-012/evidence/ticker_batches.json`（執行前以當下 DB 重新核對逐檔一致：`match = true`）。批次以 `--tickers-file <path>`（每行一個 4 位數代號，`#` 註解、空白略過；與 `--tickers` 互斥；沿用 `parse_ticker_list` 驗證）執行。
+- 日期範圍與參數：`--start 2012-01-01`（Owner 已確認維持）～ `--end 2026-12-24`（`benchmark_series` `TAIEX_TOTAL_RETURN` 當時最新官方交易日）；`--sources raw,adjusted`；`--data-version backfill-20261227`；`--sleep-sec 0.8`（未降低）。
 - 寫入語義沿用 `scripts/backfill_p2_data.py prices`／`src/tw_gm/data/price_backfill.py`（未改 `price_backfill.py`）：只寫 `price_observations`、每檔每來源全有或全無、缺值 NULL、不 fallback `daily_prices`、不寫 `daily_prices`／`forward_ledger`。
-- `prices` 新增 `--tickers-file <path>`（每行一個 4 位數代號，`#` 註解、空白略過；與 `--tickers` 互斥；沿用 `parse_ticker_list` 驗證；`TASK-20261227-012` 實作並有離線測試）；既有 `--tickers`／dry-run／寫入語義不變。
 
-### 8.2 請求量與時間估計（估計值，非全量實測）
+### 8.2 實際耗時與結果
 
-| 來源 | 請求方式 | 估計請求數 | 估計時間 |
-| --- | --- | --- | --- |
-| raw（TWSE／TPEx 月檔） | 每檔每月 1 次 | 約 **45,000 次**（250 檔 × 約 180 個月：2012-01～2026-12） | 每次含 `--sleep-sec 0.8` 與回應約 1.1–1.5 秒 → 約 14–19 小時（概估 12–20 小時） |
-| adjusted（Yahoo via `yfinance`） | 每檔 1 次歷史查詢 | **250 次** | 約 10–40 分鐘（含可能節流） |
+- 執行期間：2026-12-28 14:35:38 ～ 2026-12-29 00:28:11（台北時間），驅動腳本總耗時 35,552.9 秒（**約 9.88 小時**：10 批合計 23,903 秒＋重試 144 次約 11,650 秒）；單次執行、無中斷。SPEC 估 12–20 小時；實際較短，因大量 raw ticker 在 TWSE 非 JSON 回應時快速失敗（全有或全無）。
+- 批次：10 批各 25 檔，adjusted 10 批全部 25/25 成功；raw 批次內僅 106/250 檔成功（batch-06 全 25 檔 raw 失敗）。批次寫入合計 4,910,288 列。
+- 重試：批次失敗 ticker×source 共 **144 對**（全為 raw），每對重試 1 次 → **55 成功**（寫入 717,604 列）、**89 仍失敗**（TWSE 73 檔＋TPEx 16 檔；無 adjusted 失敗）；不重試第二次、不替代來源、不填 0。
+- 最終 `price_observations`：1,428 → **5,628,128 列**（`data_version=backfill-20261227`）：adjusted/yahoo **250 檔** 3,390,628 列、raw/twse **123 檔** 1,666,532 列、raw/tpex **39 檔** 570,968 列；`2012-01-02`～`2026-12-24`；`value IS NULL` 3,228 列（twse 172＋tpex 3,056，來源 `--`，未補 0）；`available_at` 全 NULL；每檔每 basis 4 欄位齊全。
+- 失敗原因：
+  - **TWSE 73 檔**（88 檔完全無 raw 中 72 檔＋`2881`）：`twse <ticker> <YYYY-MM>: response is not valid JSON`（少數 `ConnectionError / Read timeout`）。TWSE `STOCK_DAY` 在長時間連續請求後回傳非 JSON 內容（間歇性節流／封鎖），因每檔每來源全有或全無，單一月檔失敗即整個 ticker×source 不寫入；失敗點分散在不同月份。
+  - **TPEx 16 檔**：`tpex <ticker> <YYYY-MM>: row 0 invalid date '104/07/22*': invalid literal for int() with base 10: '22*'`。TPEx `tradingStock` 月檔日期欄在部分月份帶 `*` 後綴，`price_backfill.py` 既有解析器不接受（既有解析限制，本任務未改程式）。清單見 `FULL_BACKFILL_REPORT.md` §5。
+- 日期覆蓋（官方日曆 `benchmark_series` `TAIEX_TOTAL_RETURN` `2012-01-01`～`2026-12-24` 共 3,663 日）：raw 有資料 162 檔中 116 檔 3,663 日全到、46 檔部分（多為新上市；`2881` 59 日、`2317` 缺 6 日、`2327` 缺 49 日）；adjusted 196 檔 3,654 日（＝3,663 − 17 共同缺日：14 個舊制週六補行交易日＋`2019-09-09`、`2021-04-06`、`2025-08-01`）＋8 個 Yahoo 額外平日（含 `2026-10-23` 平坦列 1,000 列）。
+- 其他表與完整性：`PRAGMA integrity_check` = `ok`；`daily_prices` 270,280、`benchmark_series` 5,902、`forward_ledger` 693、`universe_stocks` 315 與備份逐列相同；DB 回補後 `59474601…`（1,747,779,584 B）。
+- `twgm-coverage` 重跑：退出碼 0；`reports/coverage.csv` **11,116 列**（含表頭；gitignored）；`price_observations` **OK 1,508／PARTIAL 140**、`benchmark_series` OK 1（整體分布見 `coverage_summary.txt`）。
 
-- 全量估計 **12–20 小時**（長時間高資源工作，已由 Owner 核准 SPEC，L3）；DB 估計由約 64 MB 成長至約 1–2 GB（250 檔 × 約 3,600 交易日 × 4 欄 × 2 basis ≈ 730 萬列）。執行前檢查磁碟空間（建議 ≥ 5 GB）並備份 canonical DB 至暫存區（不進 Git）。
-- 實際耗時、列數與 DB 大小記於合併後 evidence；本文件不預填。
-
-### 8.3 批次、續跑與失敗處理
-
-- 10 批 × 25 檔逐批背景執行，每批 `--report-out ai-factory/tasks/tw-gravity-momentum/TASK-20261227-012/evidence/batches/batch-NN.json`；每批完成後檢查 `ok`、`status`、`rows_written`、`errors`。
-- 批次清單可用 `--tickers-file <path>` 重播（或沿用 `--tickers` 逗號清單，語義相同）；批次清單本身不進產品 commit（存任務 evidence）。
-- 單批內個別 ticker×source 失敗（`errors` 非空）：不重跑整批；10 批結束後以單檔（或小批）重試一次，`--report-out evidence/batches/retry-<n>.json`；仍失敗者如實列 `PARTIAL`，不以他源替代、不填 0。
-- 中斷（環境關閉、逾時）：重跑未完成批次即可（PK 含 `data_version`，同版本 upsert 冪等；已完成批次不重跑）。
-- 執行期間其他任務不得寫入 canonical DB（`TASK-20261227-010` 已同步；`TASK-20261227-013` 為唯讀設計）。
-
-### 8.4 日曆注意事項（詳見 `docs/TRADING_CALENDAR_NOTES.md`、本文件 §7）
+### 8.3 日曆注意事項（詳見 `docs/TRADING_CALENDAR_NOTES.md`、本文件 §7）
 
 - **交易日曆權威**：`benchmark_series` `TAIEX_TOTAL_RETURN` 的日期集合（官方 `MFI94U` 月檔，`2003-01-02` 起）；**不以** `daily_prices` distinct `trade_date` 當日曆。
 - 已知非交易日：`2026-10-23`（颱風休市）、`2026-10-26`（光復節補假）、`2026-12-25`（行憲紀念日）；`daily_prices` 卻有 `2026-10-23` 285 列（`volume=0`、OHLC 全等）、無 `10-26`、無 `12-25`。
-- `daily_prices` 缺官方交易日 `2025-08-01`（原因 UNKNOWN）：回補**不以此補值**、不修改 `daily_prices`；`2025-08-01` 的 raw 資料以官方 `STOCK_DAY`／`tradingStock` 實際回應為準（有則寫入 `price_observations`、無則如實列缺漏），不 fallback、不填 0。
-- `missing_dates` 仍為 `price_backfill.py` 既有以 `daily_prices` distinct `trade_date` 為 proxy 的診斷欄位（本任務**未改**寫入語義與該 proxy）；它僅供報告，**不是**官方日曆缺漏判定。全量回補報告應另以 `benchmark_series` `TAIEX_TOTAL_RETURN`（`2012-01-01`～`--end`）為預期交易日集合，逐檔比對實際 distinct 日期數並列出明顯缺漏（僅報告，不補值）；`2026-10-23`／`2026-10-26`／`2026-12-25` 等非交易日不列為缺漏，`daily_prices` proxy 造成的偽缺日（如 raw 的 `2026-10-23`）於報告說明。
-- 依 011 建議，`daily_prices` 的 `2026-10-23` 非交易日列與缺 `2025-08-01` 另案處理（不在本任務）。
+- `missing_dates` 仍為 `price_backfill.py` 既有以 `daily_prices` distinct `trade_date` 為 proxy 的診斷欄位（未改）；全量報告改以官方日曆比對，`2026-10-23`／`10-26`／`12-25` 不列缺漏。
+- 全量 adjusted 含 Yahoo 的 `2026-10-23` 平坦列（1,000 列＝250 檔×4 欄）與 7 個其他 Yahoo 額外平日；依 SPEC 不修改、不補值，留待後續資料清理任務決定是否標記。`daily_prices` 的 `2026-10-23` 非交易日列與缺 `2025-08-01` 另案處理（不在本任務）。
 
-### 8.5 尚未執行（待合併後由 Integrator 執行）
+### 8.4 未完成與後續（Owner 2026-12-29 決定）
 
-- 實際 10 批回補、單檔重試、DB 前後比對與 `PRAGMA integrity_check`、`twgm-coverage` 重跑（`reports/coverage.csv`）、`evidence/FULL_BACKFILL_REPORT.md`、`evidence/batches/*.json`、`evidence/coverage_summary.txt`：**均尚未執行**。
-- 全量回補完成前，`price_observations` 仍只有 007 試點 1,428 列（3 檔 × 60 交易日）；`daily_prices` 舊口徑未修正、讀取者未切換、模型／策略 NOT VERIFIED。
+- **raw 缺口：Owner 2026-12-29 選擇 (a)**——另立任務修正 `src/tw_gm/data/price_backfill.py` 的 TPEx `*` 日期解析並以較低速率重跑 89 對失敗 raw（TWSE 73 檔＋TPEx 16 檔）；**待另立任務／補跑，目前 raw 仍 162/250 `PARTIAL`，未完成**。
+- `daily_prices` 舊口徑未修正、讀取者未切換到 `price_observations`／`benchmark_series`（設計見 `docs/P2_PRICE_MIGRATION_PLAN.md`）、模型／策略 NOT VERIFIED。
