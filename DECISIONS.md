@@ -23,7 +23,7 @@
 | D-010 | 核准 `TASK-20261227-009`～`013` SPEC；`TASK-20261227-012`（P2 第二階段-C-1 全量回補）起始年維持 `2012-01-01` | Owner 2026-12-27 核准（`STATUS.md` `spec_approved_by: Owner`、`spec_approved_at: 2026-12-27T18:55:23+08:00`） |
 | D-011 | 驗收並核准合併 `TASK-20261227-012`（含合併後備份與 10 批全量回補，估 12–20 小時） | Owner 2026-12-28（`TASK-20261227-012/05_ACCEPTANCE.md`；merge `2121fd0`；實際回補結果 raw 162/250 `PARTIAL`，見 `TASK-20261227-012/evidence/FULL_BACKFILL_REPORT.md`） |
 | D-012 | 驗收並核准合併 `TASK-20261227-009`～`011`、`013`（009、010 於 2026-12-27；011、012 於 2026-12-28；013 於 2026-12-29） | Owner 驗收紀錄（各任務 `05_ACCEPTANCE.md`；merge commits `120fb03`、`fd55440`、`ab1dd6c`、`2121fd0`、`8236aeb`） |
-| D-013 | raw 缺口後續選擇 **(a)**：另立任務修正 `price_backfill.py` 的 TPEx `*` 日期解析並以較低速率重跑 89 對失敗 raw（TWSE 73 檔＋TPEx 16 檔）；目前 raw 仍 162/250 `PARTIAL`，待另立任務／補跑 | Owner 2026-12-29 決定（Lead 轉述，見 `TASK-20261229-001/01_BRIEF.md`、`02_SPEC.md`；對應 012 `FULL_BACKFILL_REPORT.md` §11 的 (a)） |
+| D-013 | raw 缺口後續選擇 **(a)**：另立任務修正 `price_backfill.py` 的 TPEx `*` 日期解析並以較低速率重跑 89 對失敗 raw（TWSE 73 檔＋TPEx 16 檔）；目前 raw 仍 162/250 `PARTIAL`；後續已立 `TASK-20261229-002`（Owner 2026-12-29 核准 SPEC；worktree 製作中／待審查合併；重跑尚未執行） | Owner 2026-12-29 決定（Lead 轉述，見 `TASK-20261229-001/01_BRIEF.md`、`02_SPEC.md`；對應 012 `FULL_BACKFILL_REPORT.md` §11 的 (a)） |
 | D-014 | P2 第二階段-C-2（`TASK-20261227-013`）設計完成（已合併 `8236aeb`）；實作待 Owner 對 `docs/P2_PRICE_MIGRATION_PLAN.md` §8 Q-P2C2-01～09 決策 | Owner 2026-12-29 核准合併 013；設計與待決清單見 `docs/P2_PRICE_MIGRATION_PLAN.md` |
 
 ## B. 承接自舊專案 `HANDOFF.md`（2026-12-22）的既有規範

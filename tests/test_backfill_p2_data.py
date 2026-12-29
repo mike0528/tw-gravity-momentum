@@ -675,6 +675,54 @@ def test_parse_tpex_stock_month_no_data_and_errors():
         price_backfill.parse_tpex_stock_month("nope", ticker="6488", year=2026, month=12)
 
 
+def test_parse_tpex_stock_month_strips_trailing_asterisk_from_dates():
+    # TASK-20261229-002: TPEx month rows may carry a trailing '*' on the date cell.
+    payload = tpex_payload([
+        tpex_row("104/07/22*", "120.00", "125.00", "118.00", "124.00"),
+        tpex_row("104/07/23", "124.00", "126.00", "122.00", "123.00"),
+        tpex_row("104/07/24*", "123.00", "124.00", "121.00", "122.00"),
+    ])
+    rows = price_backfill.parse_tpex_stock_month(payload, ticker="3081", year=2015, month=7)
+    assert [r["trade_date"] for r in rows] == ["2015-07-22", "2015-07-23", "2015-07-24"]
+    # Only the date is parsed; no field/flag is added and the '*' is not recorded.
+    assert rows[0] == {"trade_date": "2015-07-22", "open": 120.0, "high": 125.0, "low": 118.0,
+                       "close": 124.0, "note": ""}
+    assert rows[1] == {"trade_date": "2015-07-23", "open": 124.0, "high": 126.0, "low": 122.0,
+                       "close": 123.0, "note": ""}
+    assert price_backfill._parse_tpex_date("114/12/23*") == "2025-12-23"
+    assert price_backfill._parse_tpex_date("114/12/23") == "2025-12-23"
+
+
+def test_parse_tpex_stock_month_starred_date_matches_plain_date():
+    starred = tpex_payload([tpex_row("114/12/23*", "618.00", "618.00", "584.00", "618.00")])
+    plain = tpex_payload([tpex_row("114/12/23", "618.00", "618.00", "584.00", "618.00")])
+    rows_starred = price_backfill.parse_tpex_stock_month(starred, ticker="6620", year=2025, month=12)
+    rows_plain = price_backfill.parse_tpex_stock_month(plain, ticker="6620", year=2025, month=12)
+    assert rows_starred == rows_plain
+    assert rows_starred == [{"trade_date": "2025-12-23", "open": 618.0, "high": 618.0, "low": 584.0,
+                             "close": 618.0, "note": ""}]
+
+
+@pytest.mark.parametrize("bad", ["104/13/40", "104/13/40*", "abc", "abc*", "*", "104/07/22**", "104/07/22*x"])
+def test_parse_tpex_stock_month_invalid_dates_still_rejected(bad):
+    payload = tpex_payload([tpex_row(bad, "1", "1", "1", "1")])
+    with pytest.raises(PriceSourceError, match="invalid date"):
+        price_backfill.parse_tpex_stock_month(payload, ticker="6488", year=2015, month=7)
+
+
+def test_parse_tpex_stock_month_starred_date_outside_month_still_rejected():
+    payload = tpex_payload([tpex_row("104/08/03*", "1", "1", "1", "1")])
+    with pytest.raises(PriceSourceError, match="outside the requested month"):
+        price_backfill.parse_tpex_stock_month(payload, ticker="6488", year=2015, month=7)
+
+
+def test_parse_twse_stock_month_does_not_strip_asterisk():
+    # The '*' tolerance is TPEx-only; TWSE date parsing is unchanged.
+    payload = twse_payload([twse_row("115/12/01*", "1", "1", "1", "1")])
+    with pytest.raises(PriceSourceError, match="invalid date"):
+        price_backfill.parse_twse_stock_month(payload, ticker="2330", year=2026, month=12)
+
+
 def test_fetch_yahoo_history_converts_dataframe_and_flags_missing_columns(monkeypatch):
     frame = pd.DataFrame(
         {
@@ -1198,6 +1246,66 @@ def test_backfill_prices_routes_tpex_ticker_to_tpex(tmp_path, monkeypatch):
     obs = MarketRepository(db).load_price_observations(ticker="6488", basis="raw")
     assert set(obs["source"]) == {"tpex"}
     assert set(obs["source_field"]) == {"開盤", "最高", "最低", "收盤"}
+
+
+def test_backfill_prices_writes_tpex_raw_rows_with_asterisk_dates(tmp_path, monkeypatch):
+    # TASK-20261229-002: a TPEx month with trailing '*' dates must backfill raw rows
+    # exactly like a plain month (same report fields, data_version, no extra flags).
+    db = tmp_path / "prices.sqlite"
+    dates = ["2025-12-22", "2025-12-23", "2025-12-24"]
+    make_db(db, universe={"6620": "TPEx"}, trade_dates=dates)
+    before_prices = sqlite_rows(db, "SELECT * FROM daily_prices ORDER BY trade_date")
+    tpex_calls = []
+
+    def fake_tpex(session, ticker, year, month, *, timeout_sec=30):
+        tpex_calls.append((ticker, year, month))
+        return tpex_payload([
+            tpex_row("114/12/22", "120.00", "121.00", "119.00", "120.50"),
+            tpex_row("114/12/23*", "120.50", "123.00", "120.00", "122.00"),
+            tpex_row("114/12/24*", "122.00", "124.00", "121.00", "123.50"),
+        ])
+
+    _patch_sources(
+        monkeypatch,
+        twse=lambda *a, **k: (_ for _ in ()).throw(AssertionError("TWSE must not be called for a TPEx ticker")),
+        tpex=fake_tpex,
+        yahoo=lambda *a, **k: (_ for _ in ()).throw(AssertionError("Yahoo must not be called for --sources raw")),
+    )
+    report = price_backfill.backfill_prices(
+        db, ["6620"], start_date="2025-12-22", end_date="2025-12-24",
+        sources=["raw"], data_version="backfill-20261227", fetched_at=FETCHED_AT, sleep_sec=0,
+    )
+    for key in PRICES_KEYS:
+        assert key in report
+    assert report["ok"] is True and report["status"] == "OK"
+    assert report["mode"] == "prices" and report["dry_run"] is False
+    assert report["data_version"] == "backfill-20261227"
+    assert report["tickers"] == ["6620"] and report["sources"] == ["raw"]
+    assert report["rows_fetched"] == 12 and report["rows_written"] == 12
+    assert report["by_basis"] == {"raw": {"rows_fetched": 12, "rows_written": 12}}
+    assert report["errors"] == []
+    assert tpex_calls == [("6620", 2025, 12)]
+    unit = report["by_ticker"]["6620"]["units"]["tpex"]
+    assert unit["status"] == "OK" and unit["source"] == "tpex" and unit["market"] == "TPEX"
+    assert unit["rows_fetched"] == 12 and unit["rows_written"] == 12
+    assert unit["date_range"] == {"start": "2025-12-22", "end": "2025-12-24"}
+    assert unit["missing_dates"] == []
+    assert unit["errors"] == []
+
+    obs = MarketRepository(db).load_price_observations(ticker="6620", basis="raw")
+    assert len(obs) == 12
+    assert sorted(obs["trade_date"].unique()) == dates
+    assert set(obs["source"]) == {"tpex"}
+    assert set(obs["source_field"]) == {"開盤", "最高", "最低", "收盤"}
+    assert set(obs["adjustment_method"]) == {"none"}
+    assert set(obs["data_version"]) == {"backfill-20261227"}
+    assert obs["available_at"].isna().all()
+    # The '*' is stripped for date parsing only: it leaks into no value or flag.
+    assert not obs["quality_flags_json"].str.contains(r"\*").any()
+    close_1223 = obs[(obs["trade_date"] == "2025-12-23") & (obs["field"] == "close")].iloc[0]
+    assert close_1223["value"] == pytest.approx(122.0)
+    assert json.loads(close_1223["quality_flags_json"]) == []
+    assert sqlite_rows(db, "SELECT * FROM daily_prices ORDER BY trade_date") == before_prices
 
 
 def test_backfill_prices_unknown_market_probes_twse_then_tpex(tmp_path, monkeypatch):
