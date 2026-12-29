@@ -64,7 +64,7 @@
 - `benchmark_series`（`schema.sql:233-243`）：`series_id, trade_date, value, source, data_version, fetched_at, quality_flags_json`；**只允許 `TAIEX_TOTAL_RETURN`**（`repository.py:33,35,549-554,588-596`；`taiex_total_return.py:89-110` 拒絕 `^TWII`／`TWII`）。存取層 `load_benchmark_series`（`repository.py:578-616`）。
 - 實際資料（唯讀實查）：
   - `benchmark_series`：`TAIEX_TOTAL_RETURN`／`twse_taiex_total_return`／`twse_mfi94u-20261227`，**5,902 列**，`2003-01-02`～`2026-12-24`，`value` 無 NULL，`series_id/source` 含 `TWII` 字樣 **0 列**（`benchmark_overview`、`benchmark_twii_rows`）。
-  - `price_observations`：**012 全量回補已完成但 raw `PARTIAL`**（最終結果：5,628,128 列；adjusted/yahoo 250 檔 3,390,628 列、raw/twse 123 檔 1,666,532 列、raw/tpex 39 檔 570,968 列；`2012-01-02`～`2026-12-24`；`value IS NULL` 3,228、`available_at` 全 NULL；raw 162/250 檔，88 檔完全無 raw＋`2881` 僅試點 59 日；Owner 2026-12-29 選擇 (a) 待另立任務補跑；見 `TASK-20261227-012/evidence/FULL_BACKFILL_REPORT.md`）。本文件查詢當下（2026-12-28 14:43）回補進行中，僅有 5 檔（`1101`、`1102`、`2317`、`2330`、`2881`）、`raw/twse` 30,012 列、`adjusted/yahoo` 29,952 列、`available_at` 非 NULL 0 列（`price_observations_in_progress_summary`、`price_observations_available_at_nonnull`）；該部分列數已由上述最終結果取代。
+  - `price_observations`：**012 全量回補已完成但 raw `PARTIAL`**（最終結果：5,628,128 列；adjusted/yahoo 250 檔 3,390,628 列、raw/twse 123 檔 1,666,532 列、raw/tpex 39 檔 570,968 列；`2012-01-02`～`2026-12-24`；`value IS NULL` 3,228、`available_at` 全 NULL；raw 162/250 檔，88 檔完全無 raw＋`2881` 僅試點 59 日；Owner 2026-12-29 選擇 (a)；已立 `TASK-20261229-002`（SPEC 已核准、worktree 製作中／待審查合併；重跑尚未執行）；見 `TASK-20261227-012/evidence/FULL_BACKFILL_REPORT.md`）。本文件查詢當下（2026-12-28 14:43）回補進行中，僅有 5 檔（`1101`、`1102`、`2317`、`2330`、`2881`）、`raw/twse` 30,012 列、`adjusted/yahoo` 29,952 列、`available_at` 非 NULL 0 列（`price_observations_in_progress_summary`、`price_observations_available_at_nonnull`）；該部分列數已由上述最終結果取代。
   - `TASK-20261227-012` precheck（14:31）：回補前 `price_observations` 1,428 列、`benchmark_series` 5,902、`forward_ledger` 693、`daily_prices` 270,280、`universe_stocks` 315（核心 250＝TWSE 195＋TPEx 55）；DB 備份 sha256 `6a073c5f…`；回補開始後 canonical DB 主檔由 64,520,192 bytes 成長（14:46:45 為 89,141,248 bytes；`data_dir_stat.json`）。
 
 ### 2.4 `^TWII` 與 `0050.TW`（`macro_series`）
@@ -191,7 +191,7 @@ grep -rn "daily_prices\|load_prices\|load_modeling_frames\|\^TWII\|benchmark_ser
 
 ### 5.1 共同前提
 
-- 三個方案都必須：以官方交易日曆（`benchmark_series` `TAIEX_TOTAL_RETURN` 日期集合，或等效官方來源）對齊；不把 `^TWII` 寫入 `benchmark_series` 或冒充報酬指數；不猜測 `daily_prices` 舊列口徑；缺值不填 0、不 fallback；依賴 `TASK-20261227-012` 全量回補（raw＋adjusted；已完成但 raw 162/250 `PARTIAL`，raw 缺口依 Owner 2026-12-29 選擇 (a) 待另立任務補跑）與事件表（停牌／下市／漲跌停／除權息）。
+- 三個方案都必須：以官方交易日曆（`benchmark_series` `TAIEX_TOTAL_RETURN` 日期集合，或等效官方來源）對齊；不把 `^TWII` 寫入 `benchmark_series` 或冒充報酬指數；不猜測 `daily_prices` 舊列口徑；缺值不填 0、不 fallback；依賴 `TASK-20261227-012` 全量回補（raw＋adjusted；已完成但 raw 162/250 `PARTIAL`，raw 缺口依 Owner 2026-12-29 選擇 (a) 已立 `TASK-20261229-002`（SPEC 已核准、worktree 製作中／待審查合併；重跑尚未執行））與事件表（停牌／下市／漲跌停／除權息）。
 - 三個方案都不在 P1 觀察期內切換模型／帳本／回測輸入（§7）。
 
 ### 5.2 方案 A：raw 為主＋adjusted 供報酬＋基準改 `TAIEX_TOTAL_RETURN`
@@ -202,7 +202,7 @@ grep -rn "daily_prices\|load_prices\|load_modeling_frames\|\^TWII\|benchmark_ser
 - **點時語義**：raw 為當日實際成交價（可作 PIT 輸入，但 `available_at` 為 NULL，官方收盤後才可得，回補無法核實精確可得時點）；adjusted 為「今天視角」向後調整（**非 point-in-time**，歷史值會隨未來除權息改變，不可用於即時訊號，只供報酬／研究；`available_at` 一律 NULL，`quality_flags_json` 標 `adjusted_not_point_in_time`）。
 - **停牌／下市／漲跌停／除權息**：raw 停牌日無列（以官方交易日曆判缺日、不補 0；TWSE `註記` 如 `停止交易`／`除權息` 進 `quality_flags_json`）；除權息以 raw 原始價自然呈現＋事件表／註記；漲跌停需事件表（未建，P2 另案）；下市股不在 universe（倖存者偏差，另案）。
 - **對 `v2-baseline` 與回測影響**：若切換，模型訊號（close/volume）與報酬（動能）皆變 → 分數變；**不改寫 v2-baseline 歷史**，須新 `model_version` 並重跑比較；回測訊號改 raw、報酬改 adjusted、基準改 `TAIEX_TOTAL_RETURN` → 結果不可與舊版直接比較，須標版本並重跑。
-- **資料需求**：012 全量 raw＋adjusted（2012 起；**回補完成但 raw 162/250 `PARTIAL`**；raw 缺口依 Owner 2026-12-29 選擇 (a) 待另立任務補跑）、官方交易日曆（`benchmark_series` 已有）、事件表（停牌／漲跌停／除權息／下市）、比對報告。
+- **資料需求**：012 全量 raw＋adjusted（2012 起；**回補完成但 raw 162/250 `PARTIAL`**；raw 缺口依 Owner 2026-12-29 選擇 (a) 已立 `TASK-20261229-002`（SPEC 已核准、worktree 製作中／待審查合併；重跑尚未執行））、官方交易日曆（`benchmark_series` 已有）、事件表（停牌／漲跌停／除權息／下市）、比對報告。
 - **風險**：實作複雜度最高；兩套價格欄位在 repository／model 間切換需嚴格測試；若未先做比對報告，raw 與 adjusted 差異可能造成非預期分數跳動。
 
 ### 5.3 方案 B：全面改用 adjusted（Yahoo）
@@ -213,14 +213,14 @@ grep -rn "daily_prices\|load_prices\|load_modeling_frames\|\^TWII\|benchmark_ser
 - **點時語義**：非 point-in-time；`available_at` 全 NULL；不可作當日可成交價；不適合當帳本進場／結算價（`raw_close`、`entry_open_price` 會是 adjusted）。
 - **停牌／下市／漲跌停／除權息**：除權息已還原；停牌日 Yahoo 可能無列或補平坦列（10-23 已證實）；漲跌停無法從 adjusted 判斷；下市同 A（universe 無下市股）。
 - **對 `v2-baseline` 與回測影響**：移除 raw 列與 10-23 後分數仍會變（需新 `model_version`）；回測以 adjusted 當成交價會失真；基準與 adjusted 報酬同為含息（口徑一致）。
-- **資料需求**：012 adjusted 全量（**已完成，250/250 檔**；raw 162/250 `PARTIAL`，raw 缺口依 Owner 2026-12-29 選擇 (a) 待另立任務補跑）、官方交易日曆過濾非交易日平坦列、事件表（停牌／漲跌停）仍需要。
+- **資料需求**：012 adjusted 全量（**已完成，250/250 檔**；raw 162/250 `PARTIAL`，raw 缺口依 Owner 2026-12-29 選擇 (a) 已立 `TASK-20261229-002`（SPEC 已核准、worktree 製作中／待審查合併；重跑尚未執行））、官方交易日曆過濾非交易日平坦列、事件表（停牌／漲跌停）仍需要。
 - **風險**：可交易性與 PIT 風險最高；**不建議**作為訊號／成交價。
 
 ### 5.4 方案 C：雙 basis 明確版本化（`price_observations` 既有設計）
 
 - **核心**：沿用 `price_observations`（raw／adjusted 分離＋`source`＋`data_version`＋`quality_flags_json`）；新增**唯讀存取介面**（例如 `load_price_panel(basis=..., data_version=..., tickers=..., start_date=..., end_date=..., calendar=...)`），由呼叫端**明確指定用途**（訊號用 raw、報酬用 adjusted、基準用 `benchmark_series` `TAIEX_TOTAL_RETURN`）；以 `data_version` **凍結**研究／回測／模型口徑（同一版本重跑冪等、不同版本各自保存）；`daily_prices` 凍結為 legacy（不再作為正式輸入）。
 - **優點**：保留 raw 可交易性與 adjusted 報酬正確性；每個用途口徑明確、可追溯（`source`／`data_version`／`quality_flags_json`）；不猜測、不 fallback；與既有 schema（`TASK-20261226-003`／`007`／`012`）一致、不需新 schema；可版本化重跑比較；支援 raw／adjusted 差異比對與未來模型。
-- **缺點／風險**：介面層＋每個呼叫端需明確指定 basis／`data_version`，文件與測試量大；依賴 012 全量回補完成（**已完成但 raw 162/250 `PARTIAL`**；raw 缺口依 Owner 2026-12-29 選擇 (a) 待另立任務補跑）與事件表（停牌／漲跌停／除權息）；raw 與 adjusted 日期集合不同需以官方日曆對齊；adjusted 仍非 PIT（`available_at` NULL），需接受限制並在文件標明；需先做與 `daily_prices`／官方 raw 的比對報告。
+- **缺點／風險**：介面層＋每個呼叫端需明確指定 basis／`data_version`，文件與測試量大；依賴 012 全量回補完成（**已完成但 raw 162/250 `PARTIAL`**；raw 缺口依 Owner 2026-12-29 選擇 (a) 已立 `TASK-20261229-002`（SPEC 已核准、worktree 製作中／待審查合併；重跑尚未執行））與事件表（停牌／漲跌停／除權息）；raw 與 adjusted 日期集合不同需以官方日曆對齊；adjusted 仍非 PIT（`available_at` NULL），需接受限制並在文件標明；需先做與 `daily_prices`／官方 raw 的比對報告。
 - **點時語義**：同 A（raw 當日成交價、adjusted 非 PIT）；`data_version` 凍結避免歷史值漂移；`available_at` NULL 表示無法核實可得時點，研究時須標明。
 - **停牌／下市／漲跌停／除權息**：同 A（raw 有官方註記、停牌日由官方日曆判缺、漲跌停／下市需事件表；adjusted 已還原除權息）。
 - **對 `v2-baseline` 與回測影響**：**不動 v2-baseline**（既有讀取者仍讀 `daily_prices`／`^TWII`）；新模型版本／回測改用新介面與明確 basis；舊回測結果保留為歷史版本；新舊不可直接混比，需以 `model_version`／`data_version` 標記。
@@ -255,7 +255,7 @@ grep -rn "daily_prices\|load_prices\|load_modeling_frames\|\^TWII\|benchmark_ser
 
 ### 階段 0：設計與 Owner 決策（本任務 `TASK-20261227-013`）
 
-- **前置條件**：本文件完成；011 交易日曆結論（已合併 `ab1dd6c`）；012 已合併 `2121fd0`、全量回補完成但 raw 162/250 `PARTIAL`（見 `FULL_BACKFILL_REPORT.md`；raw 缺口依 Owner 2026-12-29 選擇 (a) 待另立任務補跑）。
+- **前置條件**：本文件完成；011 交易日曆結論（已合併 `ab1dd6c`）；012 已合併 `2121fd0`、全量回補完成但 raw 162/250 `PARTIAL`（見 `FULL_BACKFILL_REPORT.md`；raw 缺口依 Owner 2026-12-29 選擇 (a) 已立 `TASK-20261229-002`（SPEC 已核准、worktree 製作中／待審查合併；重跑尚未執行））。
 - **變更檔案**：`docs/P2_PRICE_MIGRATION_PLAN.md`（新增）；`docs/DATA_DICTIONARY.md`、`MEMORY.md`、`docs/ROADMAP.md`（連結／狀態同步）。
 - **測試**：worktree `uv run --no-sync pytest -q`（無程式變更；293 passed）。
 - **回滾**：revert 文件 commit。
@@ -263,7 +263,7 @@ grep -rn "daily_prices\|load_prices\|load_modeling_frames\|\^TWII\|benchmark_ser
 
 ### 階段 1：唯讀存取介面＋比對報告（不動 `v2-baseline`、不動既有 `load_prices` 呼叫端）
 
-- **前置條件**：Owner 核准階段 0 決策；`TASK-20261227-012` 全量回補已完成且 `FULL_BACKFILL_REPORT.md` 列出成功／失敗／缺漏清單（raw 162/250 `PARTIAL`；raw 缺口補跑依 Owner 2026-12-29 選擇 (a) 另立任務）；本階段**不修改**任何既有讀取者。
+- **前置條件**：Owner 核准階段 0 決策；`TASK-20261227-012` 全量回補已完成且 `FULL_BACKFILL_REPORT.md` 列出成功／失敗／缺漏清單（raw 162/250 `PARTIAL`；raw 缺口補跑依 Owner 2026-12-29 選擇 (a) 已立 `TASK-20261229-002`（重跑尚未執行））；本階段**不修改**任何既有讀取者。
 - **變更檔案（預期）**：`src/tw_gm/db/repository.py` 或新模組 `src/tw_gm/data/price_panel.py`（唯讀介面：由 `price_observations` 組 raw／adjusted 寬表，`basis` 必填、不猜測、不 fallback；以官方交易日曆對齊；`data_version` 必填或明示預設）；`src/tw_gm/validation/price_comparison.py` 或 `scripts/compare_price_sources.py`（唯讀比對：`daily_prices` vs raw vs adjusted，輸出差異列、缺日、`2026-10-23` 平坦列、`2025-08-01`、除權息差異、覆蓋）；新測試 `tests/test_price_panel.py`；文件更新。
 - **測試**：新介面單元測試（合成資料：basis 必填／不猜測／不 fallback、缺值 NULL 不填 0、官方日曆排除 `2026-10-23`、`data_version` 篩選）；既有 293 測試全過；比對報告可重現（唯讀、不寫 DB）。
 - **回滾**：移除新模組／測試；既有讀取路徑與資料未動。
@@ -328,14 +328,14 @@ grep -rn "daily_prices\|load_prices\|load_modeling_frames\|\^TWII\|benchmark_ser
 | Q-P2C2-08 | **`forward_ledger.raw_close` 欄位語義** | v2-baseline 實際存 `daily_prices.close`（多數 adjusted）；新 `model_version` 是否改為 raw close | 欄位解讀、新舊可比性 | 新 `model_version` 改為 raw close 並文件說明；v2-baseline 不改 |
 | Q-P2C2-09 | **`^TWII`／`0050.TW` 在 `macro_series` 的寫入** | 是否停止 yfinance 寫入、是否保留歷史列、`0050.TW` 是否作備援基準 | `twgm-sync` 行為、基準來源 | 基準改 `TAIEX_TOTAL_RETURN`；`^TWII` 是否續供 beta／regime 由 Q-P2C2-04 決定 |
 
-> 資料前提（2026-12-29）：`price_observations` 全量回補已完成但 raw 為 `PARTIAL`（162/250 檔；88 檔完全無 raw＋`2881` 僅試點 59 日；見 `TASK-20261227-012/evidence/FULL_BACKFILL_REPORT.md`）。Owner 2026-12-29 選擇 (a)：另立任務修正 `price_backfill.py` 的 TPEx `*` 日期解析並以較低速率重跑 89 對失敗 raw（TWSE 73 檔＋TPEx 16 檔）；**待另立任務／補跑，目前 raw 仍 162/250 `PARTIAL`**。raw 訊號方案（A／C 的 raw 用途）須待 raw 補齊或由 Owner 明確接受 `PARTIAL`。
+> 資料前提（2026-12-29）：`price_observations` 全量回補已完成但 raw 為 `PARTIAL`（162/250 檔；88 檔完全無 raw＋`2881` 僅試點 59 日；見 `TASK-20261227-012/evidence/FULL_BACKFILL_REPORT.md`）。Owner 2026-12-29 選擇 (a)：已立 `TASK-20261229-002`（SPEC 已核准、worktree 製作中／待審查合併）修正 `price_backfill.py` 的 TPEx `*` 日期解析並設計以較低速率重跑 89 對失敗 raw（TWSE 73 檔＋TPEx 16 檔）；**重跑尚未執行，目前 raw 仍 162/250 `PARTIAL`**。raw 訊號方案（A／C 的 raw 用途）須待 raw 補齊或由 Owner 明確接受 `PARTIAL`。
 
 ---
 
 ## 9. 與其他任務的界線
 
 - **`TASK-20261227-011`（交易日曆，已合併 `ab1dd6c`）**：提供官方日曆結論（`docs/TRADING_CALENDAR_NOTES.md`、`docs/P2_DATA_SOURCES.md` §7）；本文件引用、不重做查證。P2-C 應以 `benchmark_series` `TAIEX_TOTAL_RETURN` 日期為交易日曆權威，`daily_prices` 的 `2026-10-23` 列與缺 `2025-08-01` 另案處理。
-- **`TASK-20261227-012`（P2 第二階段-C-1，已合併 `2121fd0`；全量回補完成但 raw 162/250 `PARTIAL`）**：提供 `price_observations` 全量 raw＋adjusted（250 檔 × `2012-01-01`～`2026-12-24`，`data_version=backfill-20261227`；5,628,128 列；adjusted 250/250、raw 162/250；raw 缺口依 Owner 2026-12-29 選擇 (a) 待另立任務補跑）與 `FULL_BACKFILL_REPORT.md`。本文件 §2.3 引用的是查詢當下的部分狀態，已補記最終結果。本任務不寫 DB、不執行回補。
+- **`TASK-20261227-012`（P2 第二階段-C-1，已合併 `2121fd0`；全量回補完成但 raw 162/250 `PARTIAL`）**：提供 `price_observations` 全量 raw＋adjusted（250 檔 × `2012-01-01`～`2026-12-24`，`data_version=backfill-20261227`；5,628,128 列；adjusted 250/250、raw 162/250；raw 缺口依 Owner 2026-12-29 選擇 (a) 已立 `TASK-20261229-002`（SPEC 已核准、worktree 製作中／待審查合併；重跑尚未執行））與 `FULL_BACKFILL_REPORT.md`。本文件 §2.3 引用的是查詢當下的部分狀態，已補記最終結果。本任務不寫 DB、不執行回補。
 - **`TASK-20261226-007`（P2 第二階段-B，已合併 `89af35b`）**：`benchmark_series` 5,902 列與 3 檔試點 1,428 列；來源核實見 `docs/P2_DATA_SOURCES.md`。
 - **`TASK-20261227-010`（P1 每日執行，已合併 `fd55440`）**：`twgm-sync --no-universe-refresh`、`forward_ledger` 1,443 筆、P1 `INCOMPLETE`（`observed_days: 5`、`streak_days: 4`；2026-12-29 08:16）。
 - **本任務（`TASK-20261227-013`）**：只做影響分析與設計文件；**不實作**任何切換、不改程式／測試／schema／資料／帳本、不停止 `twgm-sync`、不修正 `daily_prices`。後續實作依 §6 另立 type C/D 任務（四維驗收）。

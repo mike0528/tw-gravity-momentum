@@ -203,6 +203,21 @@ def parse_sources_arg(text: Any) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+def _parse_tpex_date(raw_date: str) -> str:
+    """Parse a TPEx ``tradingStock`` ROC date, tolerating a trailing ``*``.
+
+    Some TPEx month rows carry a trailing ``*`` on the date cell (e.g.
+    ``104/07/22*``, ``114/12/23*``). Only the trailing marker is stripped so
+    the date itself can be parsed; its meaning is not interpreted or stored.
+    Every other date format and every invalid date is handled exactly like
+    :func:`roc_to_iso_date` (invalid dates still fail validation).
+    """
+    text = str(raw_date).strip()
+    if text.endswith("*"):
+        text = text[:-1].strip()
+    return roc_to_iso_date(text)
+
+
 def _parse_ohlc_table(
     fields: Sequence[Any],
     data: Sequence[Any],
@@ -212,6 +227,7 @@ def _parse_ohlc_table(
     month: int,
     field_map: dict[str, str],
     note_col: str | None = None,
+    date_parser: Callable[[str], str] = roc_to_iso_date,
 ) -> list[dict[str, Any]]:
     ym = f"{year:04d}-{month:02d}"
     norm = [normalize_header(f) for f in fields]
@@ -243,7 +259,7 @@ def _parse_ohlc_table(
         if not raw_date:
             raise PriceSourceError(f"{source_label} {ym}: row {i} has an empty date")
         try:
-            trade_date = validate_iso_date(roc_to_iso_date(raw_date), what=f"{source_label} {ym} row {i} date")
+            trade_date = validate_iso_date(date_parser(raw_date), what=f"{source_label} {ym} row {i} date")
         except ValueError as exc:
             raise PriceSourceError(f"{source_label} {ym}: row {i} invalid date {raw_date!r}: {exc}") from exc
         if trade_date[:7] != ym:
@@ -291,7 +307,12 @@ def parse_twse_stock_month(payload: Any, *, ticker: str, year: int, month: int) 
 
 
 def parse_tpex_stock_month(payload: Any, *, ticker: str, year: int, month: int) -> list[dict[str, Any]]:
-    """Parse one month of TPEx ``tradingStock`` JSON (raw prices, unadjusted)."""
+    """Parse one month of TPEx ``tradingStock`` JSON (raw prices, unadjusted).
+
+    TPEx date cells may carry a trailing ``*`` (e.g. ``104/07/22*``); the
+    trailing marker is stripped for date parsing only (its meaning is not
+    interpreted or recorded).
+    """
     ym = f"{year:04d}-{month:02d}"
     label = f"tpex {ticker}"
     if not isinstance(payload, dict):
@@ -317,7 +338,8 @@ def parse_tpex_stock_month(payload: Any, *, ticker: str, year: int, month: int) 
     if not data:
         raise NoDataForPeriod(f"{label} {ym}: TPEx returned an empty data list")
     return _parse_ohlc_table(
-        table["fields"], data, source_label=label, year=year, month=month, field_map=TPEX_FIELD_MAP
+        table["fields"], data, source_label=label, year=year, month=month, field_map=TPEX_FIELD_MAP,
+        date_parser=_parse_tpex_date,
     )
 
 
