@@ -124,6 +124,7 @@
 - 查詢腳本與原始輸出：`evidence/db_queries.py`／`db_queries_2.py`／`db_queries_3.py`／`db_queries_4.py`、`db_readonly_queries_batch1.json`～`batch4.json`。
 - 查詢前後 `data/tw_gm.sqlite` sha256 皆為 `0a89d8f181811b62d3e1b1694b728af23029d014767a04322ca99d45a7d59996`（64,520,192 bytes）；`data/` 僅 `tw_gm.sqlite`、無 sidecar；canonical `git status --porcelain` 空。
 - **註（2026-12-28 補記）**：上述 sha256 與筆數為 2026-12-27 19:16～19:20 查詢當時之狀態（`forward_ledger` 692 筆）。2026-12-28 12:21 Lead 依 `TASK-20261227-010` 排程補記 1 筆 `missed`（`2026-12-28`，見 `ai-factory/tasks/tw-gravity-momentum/TASK-20261227-010/evidence/daily/2026-12-28.md`）後，canonical DB 為 `forward_ledger` 693 筆（690 `decision`＋3 `missed`）、sha256 `a85966be1ac9ea2e605a36a3f6dbd69198f6d1d5bb91c82b1ea7176a2c7ea0b8`；`daily_prices`（270,280 列、973 日、`2022-12-15`～`2026-12-24`）與 `benchmark_series`（5,902 列、`2003-01-02`～`2026-12-24`）不變。該變更非本任務所為；本文件 §4 的日期／列數查詢結果仍成立。
+- **註（2026-12-30 補記）**：`daily_prices` 已於 2026-12-30 08:15 盤前同步至 `2026-12-29`（270,780 列；最新 `2026-12-29`；`daily_chips` 257,742）；`2026-10-23` 非交易日列（285 列）與缺 `2025-08-01` 仍**未修正**（本文件查證結論不變；`daily_prices` 仍非官方交易日曆）。現況另見 `docs/P1_OBSERVATION.md` §2、`docs/DATA_DICTIONARY.md` §2。
 
 ### 4.1 `daily_prices`（`2026-10-19`～`2026-10-28`）
 

@@ -10,7 +10,7 @@
 - **任務文件**：`/Users/mikechang/Vibe_coding/ai-factory/tasks/tw-gravity-momentum/<TASK-ID>/`。
 - **製作 worktree**：`/Users/mikechang/Vibe_coding/worktrees/tw-gravity-momentum/<TASK-ID>/`，分支 `task/<TASK-ID>`，由 `factory.py start-task` 建立。
 - **獨立審查快照**：`/Users/mikechang/Vibe_coding/reviews/tw-gravity-momentum/<TASK-ID>/round-NN/`（唯讀）。
-- **Git remote**：已設定 `origin` = `https://github.com/mike0528/tw-gravity-momentum.git`。Owner 2026-12-26 核准 push、`main` 曾 fast-forward 至 `cc0d3e6`；`main` 現為 `8236aeb`（2026-12-29，`TASK-20261227-013` 合併），後續 16 個 commits（`1276148`、`89af35b`、`bae2388`、`120fb03`、`fd55440`、`ab1dd6c`、`2121fd0`、`8236aeb` 等）尚未 push（`origin/main` 仍停在 `cc0d3e6`），每次 push 仍需 Owner 當次明確核准；不 force push。
+- **Git remote**：已設定 `origin` = `https://github.com/mike0528/tw-gravity-momentum.git`。Owner 2026-12-26 核准 push、`main` 曾 fast-forward 至 `cc0d3e6`；`main` 現為 `01a8725`（2026-12-29，`TASK-20261229-002` 合併，已含 `TASK-20261227-009`～`013`、`TASK-20261229-001`、`002`），`origin/main` 仍停在 `cc0d3e6`，後續 **20 個 commits**（`1276148`、`89af35b`、`bae2388`、`120fb03`、`fd55440`、`ab1dd6c`、`2121fd0`、`8236aeb`、`3bfeb6b`、`01a8725` 等）尚未 push；每次 push 仍需 Owner 當次明確核准、不 force push。push 待 Owner 指示後執行。
 
 ## 2. 流程（ai-factory v1）
 
