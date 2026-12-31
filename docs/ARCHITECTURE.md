@@ -31,6 +31,8 @@
 | `validation/ledger.py` | 正式前瞻帳本 `forward_ledger` 與舊版兼容 |
 | `validation/attribution.py` | 實盤因子 Rank IC 歸因 |
 | `validation/coverage.py` | 逐表逐欄 coverage 清冊（`generate_coverage`、CSV 輸出；`twgm-coverage` CLI 使用） |
+| `data/price_panel.py` | P2-C-2 階段 1 唯讀價格面板介面（`official_trading_calendar`、`load_price_panel`；只讀 `price_observations`＋`benchmark_series`，basis／data_version 必填、不 fallback `daily_prices`；`TASK-20261230-001`；**既有讀取者未切換**） |
+| `validation/price_comparison.py`、`scripts/compare_price_sources.py` | P2-C-2 階段 1 唯讀比對（`daily_prices` vs raw vs adjusted；`mode=ro&immutable=1`；輸出 `comparison_summary.json`、`PRICE_COMPARISON_REPORT.md`、樣本 CSV；`TASK-20261230-001`） |
 | `app/dashboard.py`、`app/stock_detail.py` | Streamlit 五分頁主儀表板、個股 K 線與決策卡 |
 
 ## 3. 資料流（現況）
@@ -66,7 +68,7 @@ TWSE/TPEx/FinMind/Yahoo → data pipeline → SQLite (data/tw_gm.sqlite)
 - 統一因子 `G / F / Dp / B / T / M`、`E = B(a × F)`；合成前重新橫截面標準化 `Z()`（5/95 截斷、母體標準差、±3、至少 30 檔）。
 - 三榜獨立：20D（10:40:20:30）、60D（30:20:30:20）、長期（85:0:5:10）；金融股 G 專用且僅金融股內部標準化。
 - 市場煞車 `market-risk-v1` 四狀態（100% / 50% / 0% / 50%）映射三環境，用 `stock-research` 匯出的 2022-10-12（0%）與 2022-11-16（50%）固定測試資料驗證（P3）。
-- P2 資料地基（TASK-20261226-003 完成第一階段契約，起初僅以合成資料驗證；`TASK-20261226-005` 完成正式 DB migration／還原；`TASK-20261226-007` 完成官方報酬指數來源核實與全歷史回補 5,902 列、3 檔 × 60 交易日價格試點 1,428 列；`TASK-20261227-012` 完成全量 250 檔歷史回補；`TASK-20261229-002` 合併 `01a8725` 並完成合併後 raw 重跑）：新增 `price_observations`（raw／adjusted 分離、含來源與版本；舊 `daily_prices` 不動、不猜測舊口徑）、`benchmark_series`（含息報酬指數 `TAIEX_TOTAL_RETURN`，拒絕以 `^TWII` 混充）、`validation/coverage.py` 與 `twgm-coverage` CLI。**現況（2026-12-30 08:16）**：`price_observations` 6,627,496 列（adjusted 250/250、raw 250/250；`value IS NULL` 4,324、`available_at` 全 NULL；raw 250 檔中 4 欄全 OK 193／PARTIAL 57，15 檔區間內少量缺漏合計 236 ticker-day，僅報告未補值）；`benchmark_series` 5,902 列（最新 `2026-12-24`）；`reports/coverage.csv` 11,468 列（含表頭、gitignored）。**尚未執行**：事件／停牌／漲跌停標記、`tw_macro_history.csv` 官方核實、把既有讀取者切換到新表（設計見 `docs/P2_PRICE_MIGRATION_PLAN.md`，設計、未實作）、`daily_prices` 舊口徑處理（仍混口徑、未修正；見 `docs/DATA_DICTIONARY.md` §11、`docs/P2_DATA_SOURCES.md` §8、`TASK-20261229-002/evidence/RAW_GAP_REPORT.md`）。
+- P2 資料地基（TASK-20261226-003 完成第一階段契約，起初僅以合成資料驗證；`TASK-20261226-005` 完成正式 DB migration／還原；`TASK-20261226-007` 完成官方報酬指數來源核實與全歷史回補 5,902 列、3 檔 × 60 交易日價格試點 1,428 列；`TASK-20261227-012` 完成全量 250 檔歷史回補；`TASK-20261229-002` 合併 `01a8725` 並完成合併後 raw 重跑）：新增 `price_observations`（raw／adjusted 分離、含來源與版本；舊 `daily_prices` 不動、不猜測舊口徑）、`benchmark_series`（含息報酬指數 `TAIEX_TOTAL_RETURN`，拒絕以 `^TWII` 混充）、`validation/coverage.py` 與 `twgm-coverage` CLI。**現況（2026-12-30 08:16）**：`price_observations` 6,627,496 列（adjusted 250/250、raw 250/250；`value IS NULL` 4,324、`available_at` 全 NULL；raw 250 檔中 4 欄全 OK 193／PARTIAL 57，15 檔區間內少量缺漏合計 236 ticker-day，僅報告未補值）；`benchmark_series` 5,902 列（最新 `2026-12-24`）；`reports/coverage.csv` 11,468 列（含表頭、gitignored）。**尚未執行**：事件／停牌／漲跌停標記、`tw_macro_history.csv` 官方核實、把既有讀取者切換到新表（設計見 `docs/P2_PRICE_MIGRATION_PLAN.md`，設計、未實作）、`daily_prices` 舊口徑處理（仍混口徑、未修正；見 `docs/DATA_DICTIONARY.md` §11、`docs/P2_DATA_SOURCES.md` §8、`TASK-20261229-002/evidence/RAW_GAP_REPORT.md`）。**P2-C-2 階段 1（`TASK-20261230-001`；Owner 2026-12-30 已決策 D-016）**：新增唯讀介面 `data/price_panel.py` 與唯讀比對 `validation/price_comparison.py`＋`scripts/compare_price_sources.py`（`price_observations` → 寬表，供後續新 `model_version` 使用；比對報告供階段 2 決策）；**不改既有讀取者、不改 `daily_prices`、不改 schema／依賴**。
 
 ## 6. 工作區流程架構（AI Factory）
 
