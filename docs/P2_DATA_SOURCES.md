@@ -79,6 +79,7 @@
 
 - 最早可取得月份：**2003-01（民國 92 年 1 月）**（已實測）；更早月份 TWSE 直接拒絕。
 - 最新資料：2026-12-27 查詢時 `202612` 已到 `2026-12-24`（當週最後交易日；2026-12-25 為行憲紀念日休市）。更新時點（每日何時上線）**UNKNOWN**（未核實精確發布時間）。
+- **新鮮度現況（`TASK-20261230-001`，2026-12-31 製作時點）**：canonical `benchmark_series` `TAIEX_TOTAL_RETURN` 最新 `2026-12-24`（5,902 列、`2003-01-02` 起）；**`twgm-sync` 不更新 `benchmark_series`**（只更新 `daily_prices` 等舊表），故 `benchmark_series` 目前停在回補當日。**增量更新 `benchmark_series` 至結算日是 Q-P2C2-07 的前提**（P1 outcomes 首次結算口徑於 2027-01 中旬前另立小任務決定並實作；見 `DECISIONS.md` D-016）；本任務（P2-C-2 階段 1）**不執行**更新、不寫 DB。
 - **抽樣覆核（`TASK-20261227-011`，2026-12-27 以 canonical `benchmark_series` 逐月比對，全部一致）**：上表六個月列數與端點值（`200301` 19 列、`200501` 21 列、`201201` 15 列、`202212` 22 列、`202611` 21 列、`202612` 18 列；端點值 `2003-01-02` 4,524.92、`2003-01-28` 5,015.69、`2026-11-02` 103,873.24、`2026-11-30` 95,092.04、`2026-12-01` 96,064.46、`2026-12-24` 88,099.85）皆與 canonical DB 相同，無需更正；另補 `202610`：19 列（`2026-10-01`～`2026-10-30`，**無 10-23、無 10-26**，見 §7）。
 - 指數基準日／編製公式細節：**UNKNOWN**（未逐項核實；本任務只使用官方公布之收盤指數點數，不自行重算）。
 - 與另一官方端點交叉核對：`https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261222&type=IND&response=json` 的「報酬指數(臺灣證券交易所)」表列 `發行量加權股價報酬指數 = 89,551.66`，與 MFI94U `2026-12-22` 值 `89,551.66` 一致（2026-12-27 實測）。此端點為**單日**查詢（一日一請求），本任務未採用，只作交叉核對。
@@ -343,6 +344,7 @@
 
 - **raw 缺口：Owner 2026-12-29 選擇 (a)**——另立任務修正 `src/tw_gm/data/price_backfill.py` 的 TPEx `*` 日期解析並以較低速率重跑 89 對失敗 raw（TWSE 73 檔＋TPEx 16 檔）。**已完成**：`TASK-20261229-002`（type D；Owner 2026-12-29 核准 SPEC、驗收並核准合併；已合併 `01a8725`）合併後 raw 重跑 89/89 成功（0 重試、殘餘 0）、raw **250/250 檔**、`price_observations` 6,627,496 列、coverage 11,468 列（見 §8.5）。
 - `daily_prices` 舊口徑未修正、讀取者未切換到 `price_observations`／`benchmark_series`（設計見 `docs/P2_PRICE_MIGRATION_PLAN.md`）、模型／策略 NOT VERIFIED；`value IS NULL` 4,324 與 15 檔區間內少量缺漏（236 ticker-day）保留如實、未補值。
+- **P2-C-2 階段 1（`TASK-20261230-001`；Owner 2026-12-30 決策 D-016）**：新增唯讀介面 `src/tw_gm/data/price_panel.py`（`official_trading_calendar`／`load_price_panel`）與唯讀比對工具 `src/tw_gm/validation/price_comparison.py`＋`scripts/compare_price_sources.py`；**不改既有讀取者、不改資料**；比對結果以 `ai-factory/tasks/tw-gravity-momentum/TASK-20261230-001/evidence/price_comparison/` 為準（合併後由 Integrator 在 canonical 唯讀執行）。`benchmark_series` 增量更新（至結算日）仍為 Q-P2C2-07 前提（見 §1.2；`twgm-sync` 不更新）。
 
 ### 8.5 raw 缺口補齊實際結果（`TASK-20261229-002`；Owner 2026-12-29 核准 SPEC、驗收並核准合併；已合併 `01a8725`）
 

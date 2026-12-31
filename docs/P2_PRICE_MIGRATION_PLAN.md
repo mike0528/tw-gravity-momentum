@@ -2,7 +2,8 @@
 
 - 專案：`tw-gravity-momentum`
 - 任務：`TASK-20261227-013`（type C；核准 SPEC `ai-factory/tasks/tw-gravity-momentum/TASK-20261227-013/02_SPEC.md`，Owner 2026-12-27 18:55 +08:00 核准）
-- 文件狀態：**設計，未實作**。本文件是影響分析與分階段計畫；**讀取者尚未切換、`daily_prices` 尚未修正、`^TWII` 尚未更換、模型／帳本／回測輸入未變更**。後續實作須另立 type C/D 任務、經 Owner 核准 SPEC。
+- 文件狀態：**設計，未實作**（讀取者尚未切換、`daily_prices` 尚未修正）。本文件是影響分析與分階段計畫；**讀取者尚未切換、`daily_prices` 尚未修正、`^TWII` 尚未更換、模型／帳本／回測輸入未變更**。後續實作須另立 type C/D 任務、經 Owner 核准 SPEC。
+  - **Owner 2026-12-30 已對 §8 Q-P2C2-01～09 決策**（Owner 訊息「Q-P2C2-01～09 同意建議」；見 `DECISIONS.md` D-016 與 §8）；**階段 1 由 `TASK-20261230-001` 實作**（唯讀介面 `src/tw_gm/data/price_panel.py`＋比對腳本 `scripts/compare_price_sources.py`；**不改既有讀取者**、不改 `daily_prices`；比對結果以 `ai-factory/tasks/tw-gravity-momentum/TASK-20261230-001/evidence/` 為準）。
 - 撰寫日期：2026-12-28（台北時間）
 - 分析基準：worktree `task/TASK-20261227-013`（base `2121fd0d9d33222d8040a35d49d45fa596555422`，已含 `TASK-20261227-009`～`012` 合併）；canonical 程式碼與 schema；canonical DB **唯讀**查詢（`file:data/tw_gm.sqlite?mode=ro&immutable=1`，2026-12-28 14:43～14:44 +08:00）；`docs/TRADING_CALENDAR_NOTES.md`（`TASK-20261227-011`）、`docs/P2_DATA_SOURCES.md`、`docs/DATA_DICTIONARY.md`、`TASK-20261226-007` 證據、`TASK-20261227-012` SPEC 與 evidence、`TASK-20261227-010` evidence。
 - 證據：`ai-factory/tasks/tw-gravity-momentum/TASK-20261227-013/evidence/`（`MIGRATION_PLAN_REPORT.md`、`db_queries*.py`、`db_readonly_queries*.json`、`grep_readers*.txt`；不進產品 commit）。
@@ -244,8 +245,8 @@ grep -rn "daily_prices\|load_prices\|load_modeling_frames\|\^TWII\|benchmark_ser
 
 - **建議採用方案 C 的資料架構，並以方案 A 的口徑分工為目標**：`price_observations` 雙 basis 版本化（既有 schema 不改）＋新增唯讀存取介面，明確約定「raw 供訊號／可交易價、adjusted 供報酬、`TAIEX_TOTAL_RETURN` 供基準」。理由：與 P2 已建的新表設計一致、保留可交易性與含息報酬、可版本化重跑，且不需要在現階段猜測 `daily_prices` 舊列口徑。
 - **不建議方案 B 作為訊號／成交價**（非可成交價、非 PIT、漲跌停與停牌不可判）。
-- 建議先執行**階段 1（唯讀介面＋比對報告，不動 `v2-baseline`）**，待 Owner 對 §8 清單的決定後，再決定是否進入階段 2（012 全量回補已完成但 raw `PARTIAL`，見 `FULL_BACKFILL_REPORT.md`）。
-- 本建議**不是** Owner 決策；在 Owner 明確決定前，任何讀取者都不切換。
+- 建議先執行**階段 1（唯讀介面＋比對報告，不動 `v2-baseline`）**，待 Owner 對 §8 清單的決定後，再決定是否進入階段 2（012 當時全量回補已完成但 raw `PARTIAL`，見 `FULL_BACKFILL_REPORT.md`；raw 缺口後續已由 `TASK-20261229-002` 補齊至 raw 250/250，見 `RAW_GAP_REPORT.md`）。**2026-12-30 更新**：Owner 已對 Q-P2C2-01～09 決策（D-016）；階段 1 由 `TASK-20261230-001` 實作。
+- 本建議**不是** Owner 決策；在 Owner 明確決定前，任何讀取者都不切換（Owner 2026-12-30 決策仍不切換讀取者：階段 1 僅唯讀介面＋比對報告）。
 
 ---
 
@@ -268,6 +269,7 @@ grep -rn "daily_prices\|load_prices\|load_modeling_frames\|\^TWII\|benchmark_ser
 - **測試**：新介面單元測試（合成資料：basis 必填／不猜測／不 fallback、缺值 NULL 不填 0、官方日曆排除 `2026-10-23`、`data_version` 篩選）；既有 293 測試全過；比對報告可重現（唯讀、不寫 DB）。
 - **回滾**：移除新模組／測試；既有讀取路徑與資料未動。
 - **Owner 決策點**：檢視比對報告（差異是否可接受、raw／adjusted 缺漏清單）；是否核准進入階段 2。
+- **實作註（2026-12-30）**：階段 1 由 `TASK-20261230-001` 實作（type C；SPEC 核准 2026-12-31）：新增 `src/tw_gm/data/price_panel.py`（`official_trading_calendar`、`load_price_panel`）、`src/tw_gm/validation/price_comparison.py`＋`scripts/compare_price_sources.py`、`tests/test_price_panel.py`、`tests/test_price_comparison.py`。**不改既有讀取者**（`load_prices`／`load_modeling_frames`／模型／回測／帳本／Dashboard 未切換）、不改 `daily_prices`；比對結果以 `ai-factory/tasks/tw-gravity-momentum/TASK-20261230-001/evidence/` 為準。階段 2 仍未開始。
 
 ### 階段 2：新 `model_version` 特徵輸入切換與重跑比較（P3／P4 閘門；不改寫 `v2-baseline` 歷史）
 
@@ -283,7 +285,7 @@ grep -rn "daily_prices\|load_prices\|load_modeling_frames\|\^TWII\|benchmark_ser
 - **前置條件**：階段 2 完成且 Owner 核准；事件表／官方日曆就緒；`twgm-sync` 的新寫入目標（`price_observations` 或停止 yfinance 寫入）已定案。
 - **變更檔案（預期）**：`src/tw_gm/data/pipeline.py`（停止 `daily_prices` 混寫；改寫 `price_observations` 或只留 raw 快照）、`src/tw_gm/data/us_macro.py`（停止 yfinance 寫入 `daily_prices`；`^TWII`／`0050.TW` 寫入是否停止由 Owner 決定）、`src/tw_gm/cli.py`、`tests/test_sync_universe_guard.py`、新測試、`docs/P1_OBSERVATION.md`、`docs/DATA_DICTIONARY.md`。
 - **`daily_prices` 舊列處理選項（需 Owner 核准，未核准不得執行）**：
-  - (a) **凍結 legacy**：不再寫入、原樣保留、文件標記 basis unknown；讀取者已切換到新介面（風險最低）。
+  - (a) **凍結 legacy**：不再寫入、原樣保留、文件標記 basis unknown；**前提**：讀取者已切換到新介面（Owner 2026-12-30 決策方向；風險最低）。
   - (b) 停止寫入並只遷移可判定列（**不建議**：`pe_ratio` 僅是代理且同一列可能混口徑，無法可靠拆分）。
   - (c) 保留表、改名／註記 deprecated（文件與 coverage 標示）。
   - (d) 刪除（**不建議**；需 Owner 明確核准、完整備份與回復方案）。
@@ -314,21 +316,25 @@ grep -rn "daily_prices\|load_prices\|load_modeling_frames\|\^TWII\|benchmark_ser
 
 ---
 
-## 8. 待 Owner 決定清單（L3）
+## 8. Owner 決策清單（L3；2026-12-30 已決策）
 
-| 編號 | 待決事項 | 選項／說明 | 影響 | Lead 建議（不代替決定） |
+> **Owner 2026-12-30 決策**：Owner 訊息「Q-P2C2-01～09 同意建議」（記錄於 `ai-factory/decisions/DECISIONS.md` ADR-013 與產品 `DECISIONS.md` D-016）。下表各項均標註「已決策（2026-12-30）」與決策內容；後續實作仍依 §6 分階段另立任務並經 Owner 核准 SPEC。
+
+| 編號 | 原待決事項 | 狀態 | 決策內容（2026-12-30） | 後續 |
 | --- | --- | --- | --- | --- |
-| Q-P2C2-01 | **目標價格口徑** | 方案 A（raw 訊號＋adjusted 報酬＋官方基準）／B（全面 adjusted）／C（雙 basis 版本化，承載 A 分工） | 模型輸入、回測、帳本、介面複雜度 | C 架構＋A 分工（§5.6） |
-| Q-P2C2-02 | **是否重建模型版本與比較門檻** | 是否建立新 `model_version`（例 `v3-raw-adj`）；比較門檻（分數相關、排名變動、Rank IC、回測差異容忍）；是否等 P1 觀察期 `COMPLETE` 後才切 | 後續決策分數、P3／P4 驗證、是否可與 v2-baseline 比較 | 新 `model_version`、不動 v2-baseline；門檻待 P3／P4 SPEC 訂定 |
-| Q-P2C2-03 | **`daily_prices` 去留** | 凍結 legacy／停止寫入／遷移／刪除（刪除不建議，需備份與核准） | 舊讀取路徑、DB 大小、可追溯性 | 凍結 legacy（不再寫入、原樣保留、文件標記） |
-| Q-P2C2-04 | **`^TWII` 是否全面改讀 `TAIEX_TOTAL_RETURN`** | 模型（beta `engine.py:239`、`regime.py:74`、`momentum_field.py:117`）、回測基準（`walk_forward.py:190`）、outcomes 基準（`ledger.py:469-475`）、Dashboard（`dashboard.py:199,408`）；`0050.TW` 是否續用 | 分數（含息 vs 不含息）、超額報酬口徑 | 基準與報酬改 `TAIEX_TOTAL_RETURN`；beta／regime 是否改屬新 `model_version` 設計（需 SPEC） |
-| Q-P2C2-05 | **adjusted 非 point-in-time 的接受方式** | 只作報酬研究、不作訊號；`available_at` NULL 的處理；接受歷史值隨未來除權息變動並以 `data_version` 凍結；文件與 flags 標示 | 策略驗證可信度、可重現性 | 接受為「研究／報酬口徑」，明確標示非 PIT，不以 adjusted 作訊號／成交價 |
-| Q-P2C2-06 | **事件表範圍** | 停牌／下市／漲跌停（鎖死）／除權息／注意處置；是否納入 P2 或另案 | 可交易性、缺值處理、回測真實度 | 至少停牌、漲跌停、除權息；範圍與優先序由 Owner 定 |
-| Q-P2C2-07 | **P1 outcomes 首次結算口徑（時效性）** | 沿用現行（`daily_prices.open`＋`^TWII` 價格指數）或於首次結算前改 raw＋含息基準（需另立任務；outcomes 目前 0 筆，T+20 約 2027-01 下旬） | v2-baseline 到期結算、`benchmark_return`／`excess_return` | 於首次結算前明確決定；未決定前不動結算函式 |
-| Q-P2C2-08 | **`forward_ledger.raw_close` 欄位語義** | v2-baseline 實際存 `daily_prices.close`（多數 adjusted）；新 `model_version` 是否改為 raw close | 欄位解讀、新舊可比性 | 新 `model_version` 改為 raw close 並文件說明；v2-baseline 不改 |
-| Q-P2C2-09 | **`^TWII`／`0050.TW` 在 `macro_series` 的寫入** | 是否停止 yfinance 寫入、是否保留歷史列、`0050.TW` 是否作備援基準 | `twgm-sync` 行為、基準來源 | 基準改 `TAIEX_TOTAL_RETURN`；`^TWII` 是否續供 beta／regime 由 Q-P2C2-04 決定 |
+| Q-P2C2-01 | 目標價格口徑 | **已決策（2026-12-30）** | **C 架構（雙 basis 版本化）承載 A 分工**：raw 供訊號／可交易價、adjusted 供報酬、`TAIEX_TOTAL_RETURN` 供基準 | 階段 1 唯讀介面＋比對報告（`TASK-20261230-001`）；階段 2 新 `model_version` |
+| Q-P2C2-02 | 是否重建模型版本與比較門檻 | **已決策（2026-12-30）** | 建立**新 `model_version`**、**不動 `v2-baseline`**；先做階段 1（唯讀介面＋比對報告）；比較門檻於階段 2 SPEC／`HYPOTHESES.md` 另定 | 階段 2 需 P3／P4 SPEC 與比較門檻 |
+| Q-P2C2-03 | `daily_prices` 去留 | **已決策（2026-12-30）** | **凍結 legacy**：停止寫入、原樣保留、文件標記 basis unknown（現階段仍由 `twgm-sync` 寫入，停止時點在階段 3） | 階段 3 停止 `twgm-sync` 混寫 |
+| Q-P2C2-04 | `^TWII` 是否全面改讀 `TAIEX_TOTAL_RETURN` | **已決策（2026-12-30）** | 基準與報酬改 `TAIEX_TOTAL_RETURN`（回測基準、outcomes 基準、超額報酬）；beta／regime 的市場訊號留待階段 2 新 `model_version` 設計比較；`0050.TW` 不作主基準 | 階段 2 新 `model_version`；outcomes 見 Q-P2C2-07 |
+| Q-P2C2-05 | adjusted 非 point-in-time 的接受方式 | **已決策（2026-12-30）** | adjusted **接受為研究／報酬口徑**：不作訊號／成交價，以 `data_version` 凍結，文件與 `quality_flags_json` 標明非 PIT，不臆造 `available_at` | 文件與 flags 於後續階段補齊 |
+| Q-P2C2-06 | 事件表範圍 | **已決策（2026-12-30）** | 事件表 **MVP：停牌、除權息、漲跌停**；下市與注意處置另案 | 另立任務（未排定） |
+| Q-P2C2-07 | P1 outcomes 首次結算口徑（時效性） | **已決策（2026-12-30）** | 於 **2027-01 中旬前另立小任務**決定並實作（傾向 raw 開盤價＋`TAIEX_TOTAL_RETURN` 結算，報告保留原函式口徑對照）；未決定前不動結算函式；並在此之前把 `benchmark_series` 增量更新到結算日（`twgm-sync` 不更新；最新 `2026-12-24`） | 時效：2027-01 中旬前另立任務（含 benchmark 增量更新） |
+| Q-P2C2-08 | `forward_ledger.raw_close` 欄位語義 | **已決策（2026-12-30）** | `v2-baseline` 舊列不改（文件說明其實際來源）；新 `model_version` 的 `raw_close` 改為真正的 raw close | 階段 2 新 `model_version` |
+| Q-P2C2-09 | `^TWII`／`0050.TW` 在 `macro_series` 的寫入 | **已決策（2026-12-30）** | 基準統一 `TAIEX_TOTAL_RETURN`；`twgm-sync` 停止 `daily_prices` 混寫時一併停止 `^TWII`／`0050.TW` 新寫入（歷史列保留）；`0050.TW` 不再作基準 | 階段 3（與 Q-P2C2-03 同步） |
 
-> 資料前提（2026-12-30）：`price_observations` 全量回補已完成，raw 缺口（Owner 2026-12-29 選擇 (a)）已由 `TASK-20261229-002`（已合併 `01a8725`）補齊：**raw 250/250 檔**、`price_observations` 6,627,496 列、`value IS NULL` 4,324（raw tpex 3,116＋raw twse 1,208）、`available_at` 全 NULL、coverage 11,468 列（見 `TASK-20261229-002/evidence/RAW_GAP_REPORT.md`）。raw 訊號方案（A／C 的 raw 用途）的資料前提已完整，但 `value IS NULL` 4,324 與 15 檔區間內少量缺漏（236 ticker-day）仍如實保留、未補值，事件表仍待建；是否切換仍待 Owner 對 Q-P2C2-01～09 決策。
+> **其他同意事項（2026-12-30）**：P1 `COMPLETE` 後**維持 automation 暫停**（手動 runbook 保留）；備份 `backup-010`／`backup-012` 已刪、`backup-002` 保留至階段 1 比對報告通過後再刪；Pi 審查、`ai-factory` repo、權限實測等暫緩；`universe_stocks` 與 `frozen_pool_v4.json` 差異於階段 2 前另案；`tw_macro_history.csv` 核實等後續。
+
+> 資料前提（2026-12-30）：`price_observations` 全量回補已完成，raw 缺口（Owner 2026-12-29 選擇 (a)）已由 `TASK-20261229-002`（已合併 `01a8725`）補齊：**raw 250/250 檔**、`price_observations` 6,627,496 列、`value IS NULL` 4,324（raw tpex 3,116＋raw twse 1,208）、`available_at` 全 NULL、coverage 11,468 列（見 `TASK-20261229-002/evidence/RAW_GAP_REPORT.md`）。`benchmark_series` 最新 `2026-12-24`（`twgm-sync` 不更新；Q-P2C2-07 前需先增量更新）。raw 訊號方案（A／C 的 raw 用途）的資料前提已完整，但 `value IS NULL` 4,324 與 15 檔區間內少量缺漏（236 ticker-day）仍如實保留、未補值；事件表（Q-P2C2-06 MVP）仍待建。Owner 已決策（D-016），但**讀取者仍未切換、`daily_prices` 未修正**；是否進入階段 2 仍需階段 1 比對報告與 Owner 核准。
 
 ---
 
